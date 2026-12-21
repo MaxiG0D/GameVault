@@ -3,53 +3,73 @@ import SwiftUI
 
 struct GameDetailView: View {
     @Bindable var game: GameEntry
+    var isExpandedLayout: Bool = false
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
 
+    @FocusState private var isReviewFocused: Bool
+    @State private var isSummaryExpanded = false
     @State private var showingDeleteConfirm = false
     @State private var showingCustomTTB = false
     @State private var customTTBHoursText = ""
+
+    private var trimmedSummary: String {
+        game.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedGenres: String {
+        game.genres.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedReview: String {
+        game.reviewText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var hasAboutContent: Bool {
+        !trimmedSummary.isEmpty || !trimmedGenres.isEmpty
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 headerBlock
-                    .padding(.bottom, 18)
+                    .padding(.bottom, isExpandedLayout ? 22 : 18)
 
                 metricsBar
 
                 actionStrip
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 16)
 
-                ratingAndReviewSection
+                ratingSection
+
+                myReviewSection
+                    .padding(.top, 18)
 
                 Divider()
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 16)
 
                 sessionsSection
 
-                if !game.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if hasAboutContent {
                     Divider()
-                        .padding(.vertical, 14)
+                        .padding(.vertical, 16)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("About")
-                            .font(.subheadline.weight(.semibold))
-                        Text(game.summary)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(3)
-                    }
+                    aboutGameSection
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 10)
-            .padding(.bottom, 32)
-            .frame(maxWidth: 640, alignment: .leading)
+            .padding(.horizontal, isExpandedLayout ? 24 : 20)
+            .padding(.top, isExpandedLayout ? 14 : 10)
+            .padding(.bottom, 36)
+            .frame(maxWidth: isExpandedLayout ? 700 : 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: game.id) { _, _ in
+            isSummaryExpanded = false
+            isReviewFocused = false
         }
         .background(Color.gvBackground)
         #if os(iOS)
@@ -117,18 +137,25 @@ struct GameDetailView: View {
     }
 
     private var headerBlock: some View {
-        HStack(alignment: .top, spacing: 15) {
-            CoverPosterView(title: game.title, urlString: game.coverURLString, width: 82, cornerRadius: 8)
+        HStack(alignment: .top, spacing: isExpandedLayout ? 18 : 16) {
+            CoverPosterView(
+                title: game.title,
+                urlString: game.coverURLString,
+                width: isExpandedLayout ? 126 : 96,
+                cornerRadius: isExpandedLayout ? 10 : 8
+            )
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: isExpandedLayout ? 6 : 4) {
                 Text(game.title)
-                    .font(.title3.weight(.bold))
+                    .font(isExpandedLayout ? .title.weight(.bold) : .title2.weight(.bold))
                     .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if !game.byline.isEmpty {
                     Text(game.byline)
-                        .font(.subheadline)
+                        .font(isExpandedLayout ? .callout : .subheadline)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if game.isUnreleased {
@@ -154,19 +181,20 @@ struct GameDetailView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Text(game.status.displayName)
-                            .font(.caption.weight(.medium))
+                            .font(isExpandedLayout ? .subheadline.weight(.medium) : .caption.weight(.medium))
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(size: isExpandedLayout ? 10 : 9, weight: .semibold))
                             .foregroundStyle(.secondary)
                     }
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.gvSecondaryBackground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .padding(.horizontal, isExpandedLayout ? 12 : 10)
+                    .padding(.vertical, isExpandedLayout ? 6 : 5)
+                    .background(Color.gvSecondaryBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 8)
+                .padding(.top, isExpandedLayout ? 6 : 4)
             }
+            .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -241,7 +269,7 @@ struct GameDetailView: View {
     private func metricColumn(value: String, label: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.headline)
+                .font(isExpandedLayout ? .title3.weight(.semibold) : .headline)
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .contentTransition(.numericText())
@@ -302,7 +330,7 @@ struct GameDetailView: View {
         .buttonStyle(TactileButtonStyle())
     }
 
-    private var ratingAndReviewSection: some View {
+    private var ratingSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Rating")
@@ -320,29 +348,107 @@ struct GameDetailView: View {
                     get: { game.rating },
                     set: { game.setRating($0) }
                 ),
+                starSize: isExpandedLayout ? 22 : 19,
                 onChange: {
                     try? modelContext.save()
                 }
             )
+        }
+    }
+
+    private var myReviewSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("My Review")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                if isReviewFocused {
+                    Button("Done") {
+                        isReviewFocused = false
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .buttonStyle(.plain)
+                } else if !trimmedReview.isEmpty, let updated = game.reviewUpdatedAt {
+                    Text("Updated \(DurationFormatter.shortDay(from: updated))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
 
             TextField(
-                "Write your thoughts…",
+                "Write your review or notes…",
                 text: Binding(
                     get: { game.reviewText },
-                    set: {
-                        game.reviewText = $0
-                        game.reviewUpdatedAt = .now
+                    set: { newValue in
+                        guard game.reviewText != newValue else { return }
+                        game.reviewText = newValue
+                        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                        game.reviewUpdatedAt = trimmed.isEmpty ? nil : .now
                         game.updatedAt = .now
                         try? modelContext.save()
                     }
                 ),
                 axis: .vertical
             )
+            .focused($isReviewFocused)
             .textFieldStyle(.plain)
             .font(.subheadline)
+            .foregroundStyle(.primary)
             .lineSpacing(4)
             .lineLimit(3...14)
-            .padding(.top, 2)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                Color.gvSecondaryBackground,
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        isReviewFocused ? Color.accentColor.opacity(0.45) : Color.gvBorder.opacity(0.6),
+                        lineWidth: isReviewFocused ? 1 : 0.5
+                    )
+            )
+            .animation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion), value: isReviewFocused)
+        }
+    }
+
+    private var aboutGameSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("About the Game")
+                .font(.subheadline.weight(.semibold))
+
+            if !trimmedSummary.isEmpty {
+                Text(trimmedSummary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(3.5)
+                    .lineLimit(isSummaryExpanded ? nil : 4)
+
+                if trimmedSummary.count > 240 {
+                    Button(isSummaryExpanded ? "Show Less" : "Show More") {
+                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            isSummaryExpanded.toggle()
+                        }
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !trimmedGenres.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("Genres")
+                        .foregroundStyle(.tertiary)
+                    Text(trimmedGenres)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.caption)
+                .padding(.top, trimmedSummary.isEmpty ? 0 : 2)
+            }
         }
     }
 

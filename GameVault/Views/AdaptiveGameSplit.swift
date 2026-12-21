@@ -30,7 +30,7 @@ struct AdaptiveGameSplit<ListContent: View>: View {
                         .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 460)
                 } detail: {
                     if let game = selectedGame {
-                        GameDetailView(game: game)
+                        GameDetailView(game: game, isExpandedLayout: true)
                             .id(game.id)
                     } else {
                         ContentUnavailableView(
@@ -48,7 +48,7 @@ struct AdaptiveGameSplit<ListContent: View>: View {
                     listContent()
                         .navigationDestination(for: UUID.self) { id in
                             if let game = allGames.first(where: { $0.id == id }) {
-                                GameDetailView(game: game)
+                                GameDetailView(game: game, isExpandedLayout: false)
                             } else {
                                 ContentUnavailableView("Game Not Found", systemImage: "gamecontroller")
                             }
