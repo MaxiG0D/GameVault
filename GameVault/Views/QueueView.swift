@@ -62,6 +62,7 @@ struct QueueView: View {
                     QueueCollectionView(
                         rows: queueRowSnapshots,
                         summaryText: summaryText,
+                        darkTheme: coordinator.darkTheme,
                         onSelect: { id in coordinator.selectedGameID = id },
                         onReorder: reorderGames(to:),
                         onStartPlaying: startPlaying(id:),
@@ -340,6 +341,7 @@ private struct QueueRowContent: View {
 private struct QueueCollectionView: UIViewRepresentable {
     let rows: [QueueRowSnapshot]
     let summaryText: String
+    let darkTheme: DarkTheme
     let onSelect: (UUID) -> Void
     let onReorder: ([UUID]) -> Void
     let onStartPlaying: (UUID) -> Void
@@ -352,6 +354,7 @@ private struct QueueCollectionView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UICollectionView {
         let coordinator = context.coordinator
+        coordinator.darkTheme = darkTheme
         coordinator.onSelect = onSelect
         coordinator.onReorder = onReorder
         coordinator.onStartPlaying = onStartPlaying
@@ -364,16 +367,24 @@ private struct QueueCollectionView: UIViewRepresentable {
 
     func updateUIView(_ uiView: UICollectionView, context: Context) {
         let coordinator = context.coordinator
+        let themeChanged = coordinator.darkTheme != darkTheme
+        coordinator.darkTheme = darkTheme
         coordinator.onSelect = onSelect
         coordinator.onReorder = onReorder
         coordinator.onStartPlaying = onStartPlaying
         coordinator.onMoveToTop = onMoveToTop
         coordinator.onDelete = onDelete
         coordinator.apply(rows: rows, summaryText: summaryText)
+        if themeChanged {
+            for cell in uiView.visibleCells {
+                cell.setNeedsUpdateConfiguration()
+            }
+        }
     }
 
     @MainActor
     final class Coordinator: NSObject, UICollectionViewDelegate {
+        var darkTheme: DarkTheme = .charcoal
         var onSelect: ((UUID) -> Void)?
         var onReorder: (([UUID]) -> Void)?
         var onStartPlaying: ((UUID) -> Void)?
@@ -455,10 +466,10 @@ private struct QueueCollectionView: UIViewRepresentable {
                     guard let listCell = cell as? UICollectionViewListCell else { return }
                     var bg = UIBackgroundConfiguration.clear()
                     if state.cellDragState == .lifting || state.cellDragState == .dragging {
-                        bg.backgroundColor = .secondarySystemBackground
+                        bg.backgroundColor = self?.darkTheme.secondaryUIColor ?? .secondarySystemBackground
                         bg.cornerRadius = 10
                     } else if state.isHighlighted || self?.rowsByID[id]?.isSelected == true {
-                        bg.backgroundColor = .secondarySystemBackground
+                        bg.backgroundColor = self?.darkTheme.secondaryUIColor ?? .secondarySystemBackground
                     }
                     listCell.backgroundConfiguration = bg
                 }

@@ -39,6 +39,21 @@ final class AppCoordinator {
     var editingGameID: UUID?
     var defaultAddStatus: GameStatus = .queued
 
+    var darkTheme: DarkTheme = DarkTheme.saved() {
+        didSet {
+            guard darkTheme != oldValue else { return }
+            darkTheme.save()
+            SharedModelContainer.reloadWidgets()
+        }
+    }
+
+    var appAppearance: AppAppearance = AppAppearance.saved() {
+        didSet {
+            guard appAppearance != oldValue else { return }
+            appAppearance.save()
+        }
+    }
+
     func openAddGame(defaultStatus: GameStatus = .queued) {
         defaultAddStatus = defaultStatus
         showingAddGame = true

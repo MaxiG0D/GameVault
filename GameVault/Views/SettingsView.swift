@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
 
     @State private var showingClearConfirm = false
@@ -18,6 +20,8 @@ struct SettingsView: View {
     @State private var showingExporter = false
 
     var body: some View {
+        @Bindable var coordinator = coordinator
+
         Form {
             if let statusBanner {
                 Section {
@@ -27,6 +31,48 @@ struct SettingsView: View {
                         Text(statusBanner)
                             .font(.subheadline)
                     }
+                }
+            }
+
+            Section("Appearance") {
+                Picker("Mode", selection: $coordinator.appAppearance) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(appearance.displayName).tag(appearance)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section("Dark Style") {
+                ForEach(DarkTheme.allCases) { theme in
+                    Button {
+                        withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
+                            coordinator.darkTheme = theme
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            darkThemeSwatch(for: theme)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(theme.displayName)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text(theme.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            if coordinator.darkTheme == theme {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -174,6 +220,28 @@ struct SettingsView: View {
         exportFilename = "GameVault_Library_\(todayStamp())"
         exportDocument = GameVaultExportDocument(data: data, contentType: .commaSeparatedText)
         showingExporter = true
+    }
+
+    private func darkThemeSwatch(for theme: DarkTheme) -> some View {
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(theme.darkBackgroundColor)
+                .frame(width: 34, height: 24)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.gvBorder, lineWidth: 0.5)
+                )
+
+            HStack(spacing: 3) {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 4, height: 4)
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    .fill(theme.darkSecondaryBackgroundColor)
+                    .frame(width: 16, height: 10)
+            }
+            .padding(.leading, 5)
+        }
     }
 
     private func todayStamp() -> String {

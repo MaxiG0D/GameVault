@@ -7,7 +7,9 @@ struct PlayingHeroWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PlayingTimelineProvider()) { entry in
             PlayingHeroWidgetView(entry: entry)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(for: .widget) {
+                    WidgetThemeBackground(darkTheme: DarkTheme.saved())
+                }
         }
         .configurationDisplayName("Playing")
         .description("Track the games you are currently playing.")
@@ -21,7 +23,9 @@ struct PlayingStackWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PlayingTimelineProvider()) { entry in
             PlayingStackWidgetView(entry: entry)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(for: .widget) {
+                    WidgetThemeBackground(darkTheme: DarkTheme.saved())
+                }
         }
         .configurationDisplayName("Playing Shelf")
         .description("A glance at your active games and total logged hours.")
@@ -322,6 +326,24 @@ private struct WidgetPosterView: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
         )
+    }
+}
+
+private struct WidgetThemeBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let darkTheme: DarkTheme
+
+    var body: some View {
+        if colorScheme == .dark {
+            let rgb = darkTheme.darkBackgroundRGB
+            Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+        } else {
+            #if canImport(UIKit)
+            Color(.systemBackground)
+            #else
+            Color(nsColor: .windowBackgroundColor)
+            #endif
+        }
     }
 }
 

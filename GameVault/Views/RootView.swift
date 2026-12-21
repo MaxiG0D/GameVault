@@ -52,6 +52,8 @@ struct RootView: View {
                         }
                     }
             }
+            .environment(\.gvDarkTheme, coordinator.darkTheme)
+            .preferredColorScheme(coordinator.appAppearance.colorScheme)
         }
         #endif
         .sheet(isPresented: Binding(

@@ -16,6 +16,8 @@ struct GameVaultApp: App {
         WindowGroup {
             RootView()
                 .environment(coordinator)
+                .environment(\.gvDarkTheme, coordinator.darkTheme)
+                .preferredColorScheme(coordinator.appAppearance.colorScheme)
                 .modelContainer(container)
                 .tint(.accentColor)
         }
@@ -43,6 +45,8 @@ struct GameVaultApp: App {
         Settings {
             SettingsView()
                 .environment(coordinator)
+                .environment(\.gvDarkTheme, coordinator.darkTheme)
+                .preferredColorScheme(coordinator.appAppearance.colorScheme)
                 .modelContainer(container)
                 .frame(minWidth: 460, minHeight: 380)
         }
