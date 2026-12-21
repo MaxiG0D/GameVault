@@ -70,6 +70,10 @@ enum DurationFormatter {
         return date.formatted(.dateTime.month(.abbreviated).year())
     }
 
+    static func releaseCountdown(days: Int) -> String {
+        days == 1 ? "1 day" : "\(days) days"
+    }
+
     static func shortDay(from date: Date) -> String {
         date.formatted(.dateTime.month(.abbreviated).day())
     }

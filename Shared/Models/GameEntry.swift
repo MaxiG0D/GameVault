@@ -155,6 +155,19 @@ final class GameEntry {
         return releaseDate > .now
     }
 
+    func daysUntilRelease(from now: Date = .now, calendar: Calendar = .current) -> Int? {
+        guard let releaseDate else { return nil }
+        let startToday = calendar.startOfDay(for: now)
+        let startRelease = calendar.startOfDay(for: releaseDate)
+        guard startRelease > startToday else { return nil }
+        return calendar.dateComponents([.day], from: startToday, to: startRelease).day
+    }
+
+    var releaseCountdownLabel: String? {
+        guard let days = daysUntilRelease() else { return nil }
+        return DurationFormatter.releaseCountdown(days: days)
+    }
+
     var heroSortDate: Date {
         lastPlayedAt ?? startedAt ?? updatedAt
     }

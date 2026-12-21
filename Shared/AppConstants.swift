@@ -133,7 +133,7 @@ enum DetailPresentationStyle: String, CaseIterable, Identifiable, Sendable {
     static func saved() -> DetailPresentationStyle {
         guard let raw = AppConstants.sharedDefaults.string(forKey: AppConstants.detailPresentationStyleDefaultsKey),
               let value = DetailPresentationStyle(rawValue: raw) else {
-            return .sheet
+            return .inspector
         }
         return value
     }

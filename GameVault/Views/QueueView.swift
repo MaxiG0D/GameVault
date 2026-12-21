@@ -86,6 +86,7 @@ struct QueueView: View {
                 } else if activeLayoutMode == .grid {
                     queueGridContent
                         .background(Color.gvBackground)
+                        .transition(.opacity)
                 } else {
                     #if os(iOS)
                     QueueCollectionView(
@@ -99,6 +100,7 @@ struct QueueView: View {
                         onDelete: deleteGame(id:)
                     )
                     .background(Color.gvBackground)
+                    .transition(.opacity)
                     #else
                     List {
                         Section {
@@ -153,6 +155,7 @@ struct QueueView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .background(Color.gvBackground)
+                    .transition(.opacity)
                     #endif
                 }
             }
@@ -164,7 +167,11 @@ struct QueueView: View {
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
                     if isExpandedCanvas {
-                        DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+                        DetailStyleMenuButton(onBeforeSwitch: {
+                            withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                                selectedGameID = nil
+                            }
+                        })
                     }
                     Button {
                         coordinator.openAddGame(defaultStatus: .queued)
@@ -177,7 +184,11 @@ struct QueueView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     layoutToggleButton
 
-                    DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+                    DetailStyleMenuButton(onBeforeSwitch: {
+                        withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                            selectedGameID = nil
+                        }
+                    })
 
                     Button {
                         coordinator.openAddGame(defaultStatus: .queued)
@@ -193,7 +204,9 @@ struct QueueView: View {
 
     private func selectGame(_ id: UUID) {
         if isExpandedCanvas && coordinator.detailPresentationStyle == .inspector {
-            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+            let isOpeningOrClosing = selectedGameID == nil || selectedGameID == id
+            let anim = isOpeningOrClosing ? Motion.panel : Motion.fade
+            withAnimation(Motion.resolve(anim, reduceMotion: reduceMotion)) {
                 selectedGameID = (selectedGameID == id) ? nil : id
             }
         } else {
@@ -209,7 +222,7 @@ struct QueueView: View {
 
     private var layoutToggleButton: some View {
         Button {
-            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+            withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
                 preferredLayoutMode = activeLayoutMode == .grid ? .list : .grid
             }
         } label: {
@@ -219,10 +232,10 @@ struct QueueView: View {
     }
 
     private var queueGridContent: some View {
-        let minWidth: CGFloat = isExpandedCanvas ? 140 : 106
-        let maxWidth: CGFloat = isExpandedCanvas ? 185 : 140
+        let minWidth: CGFloat = isExpandedCanvas ? 146 : 106
+        let maxWidth: CGFloat = isExpandedCanvas ? 196 : 140
         let colSpacing: CGFloat = isExpandedCanvas ? 16 : 12
-        let rowSpacing: CGFloat = isExpandedCanvas ? 20 : 16
+        let rowSpacing: CGFloat = isExpandedCanvas ? 22 : 16
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -239,7 +252,7 @@ struct QueueView: View {
                             .foregroundStyle(.tertiary)
                     }
                 }
-                .padding(.horizontal, isExpandedCanvas ? 24 : 16)
+                .padding(.horizontal, isExpandedCanvas ? 20 : 16)
                 .padding(.top, 8)
 
                 LazyVGrid(
@@ -250,7 +263,7 @@ struct QueueView: View {
                         queueGridCard(game: game, index: index, rank: index + 1)
                     }
                 }
-                .padding(.horizontal, isExpandedCanvas ? 24 : 16)
+                .padding(.horizontal, isExpandedCanvas ? 20 : 16)
                 .padding(.bottom, 24)
             }
         }
@@ -264,13 +277,19 @@ struct QueueView: View {
             selectGame(game.id)
         } label: {
             VStack(alignment: .leading, spacing: isExpandedCanvas ? 7 : 6) {
-                CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 10)
+                CoverPosterView(
+                    title: game.title,
+                    urlString: game.coverURLString,
+                    cornerRadius: 10,
+                    badgeText: game.releaseCountdownLabel
+                )
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(
                                 (isTargeted || inspected) ? Color.accentColor : Color.clear,
                                 lineWidth: isTargeted ? 2.5 : 2
                             )
+                            .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                     )
                     .gvMatchedTransitionSource(id: game.id, in: detailNamespace)
 

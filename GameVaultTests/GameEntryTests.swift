@@ -129,4 +129,26 @@ struct GameEntryTests {
         game.setRating(nil)
         #expect(game.rating == nil)
     }
+
+    @Test func releaseCountdownComputesCalendarDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 12, minute: 0))!
+        let tomorrowEarly = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 0, minute: 1))!
+        let in42Days = calendar.date(from: DateComponents(year: 2027, month: 2, day: 1, hour: 9, minute: 0))!
+        let laterToday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 23, minute: 59))!
+        let yesterday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 12, minute: 0))!
+
+        let tomorrowGame = GameEntry(title: "Tomorrow", releaseDate: tomorrowEarly)
+        #expect(tomorrowGame.daysUntilRelease(from: now, calendar: calendar) == 1)
+        #expect(DurationFormatter.releaseCountdown(days: 1) == "1 day")
+
+        let futureGame = GameEntry(title: "Future", releaseDate: in42Days)
+        #expect(futureGame.daysUntilRelease(from: now, calendar: calendar) == 42)
+        #expect(DurationFormatter.releaseCountdown(days: 42) == "42 days")
+
+        #expect(GameEntry(title: "Today", releaseDate: laterToday).daysUntilRelease(from: now, calendar: calendar) == nil)
+        #expect(GameEntry(title: "Past", releaseDate: yesterday).daysUntilRelease(from: now, calendar: calendar) == nil)
+        #expect(GameEntry(title: "TBA", releaseDate: nil).daysUntilRelease(from: now, calendar: calendar) == nil)
+    }
 }

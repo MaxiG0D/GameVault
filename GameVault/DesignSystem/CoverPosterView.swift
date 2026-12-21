@@ -5,9 +5,19 @@ struct CoverPosterView: View {
     let urlString: String?
     var width: CGFloat? = nil
     var cornerRadius: CGFloat = 6
+    var badgeText: String? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var image: PlatformImage?
+    @State private var loadedImage: PlatformImage?
+    @State private var loadedURLString: String?
+
+    private var displayImage: PlatformImage? {
+        guard let urlString, !urlString.isEmpty else { return nil }
+        if let memoryHit = CoverImageCache.shared.memoryCachedImage(for: urlString) {
+            return memoryHit
+        }
+        return loadedURLString == urlString ? loadedImage : nil
+    }
 
     private var monogram: String {
         let words = title
@@ -18,47 +28,69 @@ struct CoverPosterView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.gvSecondaryBackground
-
-            if let image {
-                Image(platformImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .transition(.opacity)
-            } else {
-                VStack(spacing: 4) {
-                    Image(systemName: "gamecontroller")
-                        .font(.system(size: width.map { max(11, min(22, $0 * 0.28)) } ?? 16, weight: .regular))
-                        .foregroundStyle(.secondary)
-                    if (width ?? 60) >= 48 {
-                        Text(monogram)
-                            .font(.caption2.weight(.semibold))
+        Color.gvSecondaryBackground
+            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+            .frame(width: width)
+            .overlay {
+                if let image = displayImage {
+                    Image(platformImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    VStack(spacing: 4) {
+                        Image(systemName: "gamecontroller")
+                            .font(.system(size: width.map { max(11, min(22, $0 * 0.28)) } ?? 16, weight: .regular))
                             .foregroundStyle(.secondary)
+                        if (width ?? 60) >= 48 {
+                            Text(monogram)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .padding(4)
                 }
-                .padding(4)
             }
-        }
-        .aspectRatio(2.0 / 3.0, contentMode: .fit)
-        .frame(width: width)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.gvBorder, lineWidth: 0.5)
-        )
-        .task(id: urlString) {
-            if let cached = CoverImageCache.shared.cachedImage(for: urlString) {
-                image = cached
-                return
+            .overlay(alignment: .bottomTrailing) {
+                if let badgeText, !badgeText.isEmpty {
+                    Text(badgeText)
+                        .font(.caption2.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3.5)
+                        .background(Color.black.opacity(0.76), in: Capsule())
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                        )
+                        .padding(7)
+                }
             }
-            image = nil
-            guard let urlString, !urlString.isEmpty else { return }
-            let loaded = await CoverImageCache.shared.loadImage(from: urlString)
-            guard !Task.isCancelled else { return }
-            withAnimation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion)) {
-                image = loaded
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.gvBorder, lineWidth: 0.5)
+            )
+            .task(id: urlString) {
+                guard let urlString, !urlString.isEmpty else {
+                    loadedImage = nil
+                    loadedURLString = nil
+                    return
+                }
+                if let memoryHit = CoverImageCache.shared.memoryCachedImage(for: urlString) {
+                    loadedURLString = urlString
+                    loadedImage = memoryHit
+                    return
+                }
+                loadedImage = nil
+                loadedURLString = nil
+                let loaded = await CoverImageCache.shared.loadImage(from: urlString)
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion)) {
+                    loadedURLString = urlString
+                    loadedImage = loaded
+                }
             }
-        }
     }
 }

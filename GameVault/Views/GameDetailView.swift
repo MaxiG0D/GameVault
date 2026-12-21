@@ -310,7 +310,8 @@ struct GameDetailView: View {
                 title: game.title,
                 urlString: game.coverURLString,
                 width: isExpandedLayout ? 126 : 96,
-                cornerRadius: isExpandedLayout ? 10 : 8
+                cornerRadius: isExpandedLayout ? 10 : 8,
+                badgeText: game.releaseCountdownLabel
             )
 
             VStack(alignment: .leading, spacing: isExpandedLayout ? 6 : 4) {

@@ -163,7 +163,12 @@ struct PlayingView: View {
                         coordinator.selectedGameID = game.id
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 7)
+                            CoverPosterView(
+                                title: game.title,
+                                urlString: game.coverURLString,
+                                cornerRadius: 7,
+                                badgeText: game.releaseCountdownLabel
+                            )
                             Text(game.title)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.primary)

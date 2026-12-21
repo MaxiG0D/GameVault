@@ -29,13 +29,18 @@ final class CoverImageCache: @unchecked Sendable {
     }
 
     private init() {
-        memoryCache.countLimit = 120
+        memoryCache.countLimit = 250
     }
 
     func fileURL(for urlString: String) -> URL {
         let digest = SHA256.hash(data: Data(urlString.utf8))
         let hex = digest.map { String(format: "%02x", $0) }.joined()
         return cacheDirectory.appendingPathComponent("\(hex).img")
+    }
+
+    func memoryCachedImage(for urlString: String?) -> PlatformImage? {
+        guard let urlString, !urlString.isEmpty else { return nil }
+        return lock.withLock { memoryCache.object(forKey: urlString as NSString) }
     }
 
     func cachedImage(for urlString: String?) -> PlatformImage? {

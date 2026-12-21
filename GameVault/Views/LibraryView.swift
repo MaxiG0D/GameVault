@@ -37,12 +37,14 @@ struct LibraryView: View {
     }
 
     private var filteredGames: [GameEntry] {
-        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = allGames.filter { game in
             if let statusFilter, game.status != statusFilter { return false }
             if !trimmed.isEmpty {
-                let haystack = "\(game.title) \(game.platform) \(game.developer) \(game.genres)".lowercased()
-                return haystack.contains(trimmed)
+                return game.title.localizedStandardContains(trimmed)
+                    || game.platform.localizedStandardContains(trimmed)
+                    || game.developer.localizedStandardContains(trimmed)
+                    || game.genres.localizedStandardContains(trimmed)
             }
             return true
         }
@@ -68,6 +70,8 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        let displayedGames = filteredGames
+
         AdaptiveCanvasBrowser(
             selectedGameID: $selectedGameID,
             allGames: allGames,
@@ -75,14 +79,14 @@ struct LibraryView: View {
             usesZoomTransition: true
         ) {
             VStack(spacing: 0) {
-                filterStrip
+                filterStrip(count: displayedGames.count)
                     .padding(.horizontal, isExpandedCanvas ? 24 : 16)
                     .padding(.top, 4)
                     .padding(.bottom, 10)
 
                 Divider()
 
-                if filteredGames.isEmpty {
+                if displayedGames.isEmpty {
                     ContentUnavailableView(
                         searchText.isEmpty ? "No Games" : "No Results",
                         systemImage: searchText.isEmpty ? "square.grid.2x2" : "magnifyingglass",
@@ -91,9 +95,11 @@ struct LibraryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.gvBackground)
                 } else if layoutMode == .list {
-                    listContent
+                    listContent(displayedGames)
+                        .transition(.opacity)
                 } else {
-                    gridContent
+                    gridContent(displayedGames)
+                        .transition(.opacity)
                 }
             }
             .background(Color.gvBackground)
@@ -106,7 +112,11 @@ struct LibraryView: View {
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
                     if isExpandedCanvas {
-                        DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+                        DetailStyleMenuButton(onBeforeSwitch: {
+                            withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                                selectedGameID = nil
+                            }
+                        })
                     }
                     Button {
                         coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
@@ -119,7 +129,11 @@ struct LibraryView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     sortAndLayoutMenu
 
-                    DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+                    DetailStyleMenuButton(onBeforeSwitch: {
+                        withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                            selectedGameID = nil
+                        }
+                    })
 
                     Button {
                         coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
@@ -135,7 +149,9 @@ struct LibraryView: View {
 
     private func selectGame(_ id: UUID) {
         if isExpandedCanvas && coordinator.detailPresentationStyle == .inspector {
-            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+            let isOpeningOrClosing = selectedGameID == nil || selectedGameID == id
+            let anim = isOpeningOrClosing ? Motion.panel : Motion.fade
+            withAnimation(Motion.resolve(anim, reduceMotion: reduceMotion)) {
                 selectedGameID = (selectedGameID == id) ? nil : id
             }
         } else {
@@ -158,7 +174,7 @@ struct LibraryView: View {
             }
             Divider()
             Button {
-                withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
                     layoutMode = layoutMode == .list ? .grid : .list
                 }
             } label: {
@@ -175,8 +191,8 @@ struct LibraryView: View {
                         get: { coordinator.detailPresentationStyle },
                         set: { newStyle in
                             guard coordinator.detailPresentationStyle != newStyle else { return }
-                            selectedGameID = nil
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                                selectedGameID = nil
                                 coordinator.detailPresentationStyle = newStyle
                             }
                         }
@@ -193,18 +209,18 @@ struct LibraryView: View {
         .accessibilityLabel("Sort and Layout")
     }
 
-    private var filterStrip: some View {
+    private func filterStrip(count: Int) -> some View {
         HStack(spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     filterPill(title: "All", isActive: statusFilter == nil) {
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                        withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
                             statusFilter = nil
                         }
                     }
                     ForEach(GameStatus.allCases) { status in
                         filterPill(title: status.displayName, isActive: statusFilter == status) {
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
                                 statusFilter = status
                             }
                         }
@@ -213,7 +229,7 @@ struct LibraryView: View {
             }
 
             if isExpandedCanvas {
-                Text(filteredGames.count == 1 ? "1 game" : "\(filteredGames.count) games")
+                Text(count == 1 ? "1 game" : "\(count) games")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -242,10 +258,10 @@ struct LibraryView: View {
         .buttonStyle(.plain)
     }
 
-    private var listContent: some View {
+    private func listContent(_ displayedGames: [GameEntry]) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(filteredGames) { game in
+                ForEach(displayedGames) { game in
                     let inspected = isInspected(game)
                     HStack(spacing: 13) {
                         CoverPosterView(title: game.title, urlString: game.coverURLString, width: 48, cornerRadius: 6)
@@ -281,7 +297,7 @@ struct LibraryView: View {
                         gameContextMenu(for: game)
                     }
 
-                    if game.id != filteredGames.last?.id {
+                    if game.id != displayedGames.last?.id {
                         Divider()
                             .padding(.leading, isExpandedCanvas ? 85 : 81)
                     }
@@ -291,27 +307,33 @@ struct LibraryView: View {
         }
     }
 
-    private var gridContent: some View {
-        let minWidth: CGFloat = isExpandedCanvas ? 140 : 106
-        let maxWidth: CGFloat = isExpandedCanvas ? 185 : 140
+    private func gridContent(_ displayedGames: [GameEntry]) -> some View {
+        let minWidth: CGFloat = isExpandedCanvas ? 146 : 106
+        let maxWidth: CGFloat = isExpandedCanvas ? 196 : 140
         let colSpacing: CGFloat = isExpandedCanvas ? 16 : 12
-        let rowSpacing: CGFloat = isExpandedCanvas ? 20 : 16
+        let rowSpacing: CGFloat = isExpandedCanvas ? 22 : 16
 
         return ScrollView {
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: colSpacing, alignment: .top)],
                 spacing: rowSpacing
             ) {
-                ForEach(filteredGames) { game in
+                ForEach(displayedGames) { game in
                     let inspected = isInspected(game)
                     Button {
                         selectGame(game.id)
                     } label: {
                         VStack(alignment: .leading, spacing: isExpandedCanvas ? 7 : 6) {
-                            CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 10)
+                            CoverPosterView(
+                                title: game.title,
+                                urlString: game.coverURLString,
+                                cornerRadius: 10,
+                                badgeText: game.releaseCountdownLabel
+                            )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                                         .strokeBorder(inspected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                        .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                                 )
                                 .gvMatchedTransitionSource(id: game.id, in: detailNamespace)
 
@@ -336,8 +358,8 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(.horizontal, isExpandedCanvas ? 24 : 16)
-            .padding(.vertical, isExpandedCanvas ? 20 : 16)
+            .padding(.horizontal, isExpandedCanvas ? 20 : 16)
+            .padding(.vertical, isExpandedCanvas ? 18 : 16)
         }
     }
 

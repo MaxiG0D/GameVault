@@ -13,7 +13,7 @@ struct DetailStyleMenuButton: View {
                 Button {
                     guard coordinator.detailPresentationStyle != style else { return }
                     onBeforeSwitch?()
-                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                    withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
                         coordinator.detailPresentationStyle = style
                     }
                 } label: {
@@ -24,12 +24,17 @@ struct DetailStyleMenuButton: View {
                 }
             }
         } label: {
+            #if os(iOS)
+            Image(systemName: coordinator.detailPresentationStyle.systemImage)
+                .foregroundStyle(.primary)
+            #else
             HStack(spacing: 5) {
                 Image(systemName: coordinator.detailPresentationStyle.systemImage)
                 Text(coordinator.detailPresentationStyle.shortName)
                     .font(.subheadline.weight(.medium))
             }
             .foregroundStyle(.primary)
+            #endif
         }
         .accessibilityLabel("Detail Presentation: \(coordinator.detailPresentationStyle.displayName)")
     }
@@ -45,11 +50,20 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var compactPath: [UUID] = []
+    @State private var lastInspectedGameID: UUID?
+    @State private var containerWidth: CGFloat = 0
+    @State private var inspectorDragOffset: CGFloat = 0
 
     private var selectedGame: GameEntry? {
         guard let selectedGameID else { return nil }
         return allGames.first { $0.id == selectedGameID }
+    }
+
+    private var activeInspectorGame: GameEntry? {
+        guard let id = selectedGameID ?? lastInspectedGameID else { return nil }
+        return allGames.first { $0.id == id }
     }
 
     private var isExpandedCanvas: Bool {
@@ -60,19 +74,14 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
         #endif
     }
 
-    private var inspectorPresentedBinding: Binding<Bool> {
-        Binding(
-            get: {
-                isExpandedCanvas
-                    && coordinator.detailPresentationStyle == .inspector
-                    && selectedGame != nil
-            },
-            set: { isPresented in
-                if !isPresented {
-                    closeSelectionAnimated()
-                }
-            }
-        )
+    private var isInspectorPresented: Bool {
+        isExpandedCanvas
+            && coordinator.detailPresentationStyle == .inspector
+            && selectedGame != nil
+    }
+
+    private var inspectorWidth: CGFloat {
+        containerWidth > 0 ? min(420, max(350, (containerWidth * 0.45).rounded())) : 380
     }
 
     private var sheetGameBinding: Binding<GameEntry?> {
@@ -92,12 +101,81 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
     var body: some View {
         Group {
             if isExpandedCanvas {
-                NavigationStack {
-                    content()
+                ZStack(alignment: .trailing) {
+                    NavigationStack {
+                        content()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if isInspectorPresented, let game = activeInspectorGame {
+                        HStack(spacing: 0) {
+                            Rectangle()
+                                .fill(Color.gvSeparator.opacity(0.65))
+                                .frame(width: 0.5)
+                                .ignoresSafeArea()
+
+                            GameDetailView(
+                                game: game,
+                                isExpandedLayout: false,
+                                presentsOwnSheets: false,
+                                onDeleteDismiss: { closeInspectorAnimated(clearCached: true) },
+                                onCloseInspector: { closeInspectorAnimated() },
+                                onInspectorDragChanged: { dx in
+                                    inspectorDragOffset = max(0, dx)
+                                },
+                                onInspectorDragEnded: { dx, predictedDX in
+                                    if dx > 72 || predictedDX > 150 {
+                                        closeInspectorAnimated(resetDragOffset: false)
+                                    } else {
+                                        withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                                            inspectorDragOffset = 0
+                                        }
+                                    }
+                                }
+                            )
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.gvBackground.ignoresSafeArea())
+                        }
+                        .overlay(alignment: .leading) {
+                            Color.clear
+                                .frame(width: 20)
+                                .contentShape(Rectangle())
+                                .gesture(
+                                    DragGesture(minimumDistance: 10)
+                                        .onChanged { value in
+                                            let dx = value.translation.width
+                                            let dy = value.translation.height
+                                            guard abs(dx) > abs(dy) else { return }
+                                            inspectorDragOffset = max(0, dx)
+                                        }
+                                        .onEnded { value in
+                                            let dx = value.translation.width
+                                            let predictedDX = value.predictedEndTranslation.width
+                                            if dx > 72 || predictedDX > 150 {
+                                                closeInspectorAnimated(resetDragOffset: false)
+                                            } else {
+                                                withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+                                                    inspectorDragOffset = 0
+                                                }
+                                            }
+                                        }
+                                )
+                        }
+                        .frame(width: inspectorWidth)
+                        .shadow(
+                            color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.08),
+                            radius: 12,
+                            x: -2,
+                            y: 0
+                        )
+                        .offset(x: inspectorDragOffset)
+                        .transition(.move(edge: .trailing))
+                        .zIndex(1)
+                    }
                 }
-                .inspector(isPresented: inspectorPresentedBinding) {
-                    inspectorContent
-                        .inspectorColumnWidth(min: 340, ideal: 400, max: 460)
+                .clipped()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    containerWidth = width
                 }
                 .sheet(item: sheetGameBinding) { game in
                     sheetContent(for: game)
@@ -121,6 +199,10 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
             }
         }
         .onChange(of: selectedGameID) { _, newValue in
+            if let newValue {
+                lastInspectedGameID = newValue
+                inspectorDragOffset = 0
+            }
             coordinator.selectedGameID = newValue
             guard !isExpandedCanvas else { return }
             if let newValue {
@@ -145,44 +227,6 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                 compactPath = [current]
             }
         }
-    }
-
-    @ViewBuilder
-    private var inspectorContent: some View {
-        if let game = selectedGame {
-            NavigationStack {
-                GameDetailView(
-                    game: game,
-                    isExpandedLayout: false,
-                    presentsOwnSheets: false,
-                    onDeleteDismiss: closeSelectionAnimated
-                )
-                .id(game.id)
-                .toolbar {
-                    #if os(iOS)
-                    ToolbarItem(placement: .topBarLeading) {
-                        inspectorCloseButton
-                    }
-                    #else
-                    ToolbarItem(placement: .navigation) {
-                        inspectorCloseButton
-                    }
-                    #endif
-                }
-            }
-            .background(Color.gvBackground)
-        } else {
-            Color.gvBackground
-        }
-    }
-
-    private var inspectorCloseButton: some View {
-        Button {
-            closeSelectionAnimated()
-        } label: {
-            Image(systemName: "xmark")
-        }
-        .accessibilityLabel("Close Details")
     }
 
     @ViewBuilder
@@ -223,9 +267,15 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
         #endif
     }
 
-    private func closeSelectionAnimated() {
-        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+    private func closeInspectorAnimated(clearCached: Bool = false, resetDragOffset: Bool = true) {
+        withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
+            if resetDragOffset {
+                inspectorDragOffset = 0
+            }
             selectedGameID = nil
+            if clearCached {
+                lastInspectedGameID = nil
+            }
         }
     }
 }
@@ -234,7 +284,9 @@ extension View {
     @ViewBuilder
     func gvMatchedTransitionSource(id: UUID, in namespace: Namespace.ID) -> some View {
         #if os(iOS)
-        self.matchedTransitionSource(id: id, in: namespace)
+        self.matchedTransitionSource(id: id, in: namespace) {
+            $0.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
         #else
         self
         #endif
