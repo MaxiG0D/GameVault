@@ -1,18 +1,40 @@
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var allGames: [GameEntry]
 
     @State private var showingClearConfirm = false
+    @State private var showingImporter = false
+    @State private var importPreview: GameTrackImportPreview?
+    @State private var statusBanner: String?
+    @State private var errorMessage: String?
+
+    @State private var exportDocument: GameVaultExportDocument?
+    @State private var exportContentType: UTType = .json
+    @State private var exportFilename = "GameVault_Backup"
+    @State private var showingExporter = false
 
     var body: some View {
         Form {
+            if let statusBanner {
+                Section {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                        Text(statusBanner)
+                            .font(.subheadline)
+                    }
+                }
+            }
+
             Section("Library") {
                 LabeledContent("Games Tracked") {
                     Text("\(allGames.count)")
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
                 LabeledContent("Storage") {
                     Text(SharedModelContainer.isUsingAppGroupStorage ? "Shared App Group" : "Local")
@@ -20,6 +42,7 @@ struct SettingsView: View {
                 }
                 Button("Load Sample Library") {
                     SampleDataSeeder.seed(in: modelContext)
+                    statusBanner = "Loaded sample games."
                 }
                 Button("Clear Library", role: .destructive) {
                     showingClearConfirm = true
@@ -27,10 +50,23 @@ struct SettingsView: View {
                 .disabled(allGames.isEmpty)
             }
 
-            Section("Coming in Next Phases") {
+            Section("Import & Backup") {
+                Button("Import from GameTrack…") {
+                    statusBanner = nil
+                    showingImporter = true
+                }
+                Button("Export JSON Backup…") {
+                    prepareJSONExport()
+                }
+                .disabled(allGames.isEmpty)
+                Button("Export CSV…") {
+                    prepareCSVExport()
+                }
+                .disabled(allGames.isEmpty)
+            }
+
+            Section("Coming Next") {
                 LabeledContent("IGDB Search & Time to Beat", value: "Phase 2")
-                LabeledContent("GameTrack CSV Import", value: "Phase 5")
-                LabeledContent("JSON & CSV Backup Export", value: "Phase 5")
             }
 
             Section("About") {
@@ -54,10 +90,100 @@ struct SettingsView: View {
         ) {
             Button("Clear Library", role: .destructive) {
                 SampleDataSeeder.clearAllGames(in: modelContext)
+                statusBanner = "Cleared library."
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This deletes all games, sessions, and reviews from your device.")
         }
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.zip, .commaSeparatedText, .folder],
+            allowsMultipleSelection: false
+        ) { result in
+            handleImportSelection(result)
+        }
+        .sheet(item: Binding(
+            get: { importPreview.map(PreviewWrapper.init) },
+            set: { if $0 == nil { importPreview = nil } }
+        )) { wrapper in
+            GameTrackImportSheet(
+                preview: wrapper.preview,
+                existingCount: allGames.count
+            ) { result in
+                let skippedNote = result.skippedCount > 0 ? ", skipped \(result.skippedCount) duplicates" : ""
+                statusBanner = "Imported \(result.importedCount) games and \(result.sessionsImportedCount) sessions\(skippedNote)."
+            }
+        }
+        .fileExporter(
+            isPresented: $showingExporter,
+            document: exportDocument,
+            contentType: exportContentType,
+            defaultFilename: exportFilename
+        ) { result in
+            switch result {
+            case .success:
+                statusBanner = exportContentType == .json ? "Exported JSON backup." : "Exported CSV file."
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+            }
+            exportDocument = nil
+        }
+        .alert(
+            "Import or Export Error",
+            isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
     }
+
+    private func handleImportSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                importPreview = try GameTrackImporter.parsePreview(from: url)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func prepareJSONExport() {
+        do {
+            let data = try LibraryExporter.exportJSONData(games: allGames)
+            exportContentType = .json
+            exportFilename = "GameVault_Backup_\(todayStamp())"
+            exportDocument = GameVaultExportDocument(data: data, contentType: .json)
+            showingExporter = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func prepareCSVExport() {
+        let data = LibraryExporter.exportCSVData(games: allGames)
+        exportContentType = .commaSeparatedText
+        exportFilename = "GameVault_Library_\(todayStamp())"
+        exportDocument = GameVaultExportDocument(data: data, contentType: .commaSeparatedText)
+        showingExporter = true
+    }
+
+    private func todayStamp() -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: .now)
+    }
+}
+
+private struct PreviewWrapper: Identifiable {
+    let id = UUID()
+    let preview: GameTrackImportPreview
 }
