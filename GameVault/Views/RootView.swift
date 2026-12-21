@@ -39,6 +39,8 @@ struct RootView: View {
         .background(Color.gvBackground)
         .sheet(isPresented: $coordinator.showingAddGame) {
             AddGameSheet(initialStatus: coordinator.defaultAddStatus)
+                .environment(\.gvDarkTheme, coordinator.darkTheme)
+                .preferredColorScheme(coordinator.appAppearance.colorScheme)
         }
         #if os(iOS)
         .sheet(isPresented: $coordinator.showingSettings) {
@@ -62,6 +64,8 @@ struct RootView: View {
         )) {
             if let game = logTargetGame {
                 LogSessionSheet(game: game)
+                    .environment(\.gvDarkTheme, coordinator.darkTheme)
+                    .preferredColorScheme(coordinator.appAppearance.colorScheme)
             }
         }
         .sheet(isPresented: Binding(
@@ -70,6 +74,8 @@ struct RootView: View {
         )) {
             if let game = editTargetGame {
                 EditGameSheet(game: game)
+                    .environment(\.gvDarkTheme, coordinator.darkTheme)
+                    .preferredColorScheme(coordinator.appAppearance.colorScheme)
             }
         }
     }

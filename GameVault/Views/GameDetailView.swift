@@ -12,6 +12,7 @@ struct GameDetailView: View {
 
     @FocusState private var isReviewFocused: Bool
     @State private var isSummaryExpanded = false
+    @State private var isReviewUnlocked = false
     @State private var showingDeleteConfirm = false
     @State private var showingCustomTTB = false
     @State private var customTTBHoursText = ""
@@ -32,6 +33,13 @@ struct GameDetailView: View {
         !trimmedSummary.isEmpty || !trimmedGenres.isEmpty
     }
 
+    private var showsRatingAndReview: Bool {
+        game.status == .completed
+            || game.rating != nil
+            || !trimmedReview.isEmpty
+            || isReviewUnlocked
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -43,13 +51,15 @@ struct GameDetailView: View {
                 actionStrip
                     .padding(.bottom, 16)
 
-                ratingSection
+                if showsRatingAndReview {
+                    ratingSection
 
-                myReviewSection
-                    .padding(.top, 18)
+                    myReviewSection
+                        .padding(.top, 18)
 
-                Divider()
-                    .padding(.vertical, 16)
+                    Divider()
+                        .padding(.vertical, 16)
+                }
 
                 sessionsSection
 
@@ -70,6 +80,7 @@ struct GameDetailView: View {
         .onChange(of: game.id) { _, _ in
             isSummaryExpanded = false
             isReviewFocused = false
+            isReviewUnlocked = false
         }
         .background(Color.gvBackground)
         #if os(iOS)
@@ -83,6 +94,13 @@ struct GameDetailView: View {
                     }
                     Button("Log Session…", systemImage: "clock") {
                         coordinator.openLogSession(for: game.id)
+                    }
+                    if !showsRatingAndReview {
+                        Button("Rate & Review", systemImage: "star") {
+                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                                isReviewUnlocked = true
+                            }
+                        }
                     }
                     Divider()
                     Button("Delete Game", systemImage: "trash", role: .destructive) {

@@ -55,7 +55,8 @@ struct PlayingView: View {
                                     game: game,
                                     isSelected: coordinator.selectedGameID == game.id,
                                     onSelect: { coordinator.selectedGameID = game.id },
-                                    onQuickLog: { quickLog(30 * 60, for: game) }
+                                    onQuickLog: { seconds in quickLog(seconds, for: game) },
+                                    onOpenLogSheet: { coordinator.openLogSession(for: game.id) }
                                 )
                                 .id(game.id)
                                 .transition(.opacity)
@@ -313,7 +314,8 @@ private struct CompactPlayingRow: View {
     let game: GameEntry
     let isSelected: Bool
     let onSelect: () -> Void
-    let onQuickLog: () -> Void
+    let onQuickLog: (Int) -> Void
+    let onOpenLogSheet: () -> Void
 
     var body: some View {
         HStack(spacing: 11) {
@@ -345,14 +347,22 @@ private struct CompactPlayingRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(action: onQuickLog) {
-                Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 26, height: 26)
-                    .overlay(Circle().strokeBorder(Color.gvBorder, lineWidth: 1))
+            Button {
+                onQuickLog(30 * 60)
+            } label: {
+                Text("+30m")
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Color.gvSecondaryBackground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.gvBorder, lineWidth: 0.5)
+                    )
             }
-            .buttonStyle(TactileButtonStyle(pressedScale: 0.90))
+            .buttonStyle(TactileButtonStyle(pressedScale: 0.94))
             .accessibilityLabel("Log 30 minutes for \(game.title)")
         }
         .padding(.vertical, 9)
@@ -360,6 +370,16 @@ private struct CompactPlayingRow: View {
         .background(isSelected ? Color.gvSecondaryBackground : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
+        .contextMenu {
+            Button("Log +30m", systemImage: "plus") {
+                onQuickLog(30 * 60)
+            }
+            Button("Log +1h", systemImage: "plus") {
+                onQuickLog(60 * 60)
+            }
+            Divider()
+            Button("Log Session…", systemImage: "clock", action: onOpenLogSheet)
+        }
     }
 
     private var subtitle: String {

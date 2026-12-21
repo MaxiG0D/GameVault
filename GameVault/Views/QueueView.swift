@@ -508,26 +508,31 @@ private struct QueueCollectionView: UIViewRepresentable {
             }
 
             dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
-                guard let self else { return }
                 let newIDs = transaction.finalSnapshot.itemIdentifiers
-                var changedRankIDs: [UUID] = []
-                var updatedRows = self.rowsByID
-                for (index, id) in newIDs.enumerated() {
-                    guard let existing = updatedRows[id] else { continue }
-                    let newRank = index + 1
-                    if existing.rank != newRank {
-                        updatedRows[id] = existing.withRank(newRank)
-                        changedRankIDs.append(id)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    var changedRankIDs: [UUID] = []
+                    var updatedRows = self.rowsByID
+                    for (index, id) in newIDs.enumerated() {
+                        guard let existing = updatedRows[id] else { continue }
+                        let newRank = index + 1
+                        if existing.rank != newRank {
+                            updatedRows[id] = existing.withRank(newRank)
+                            changedRankIDs.append(id)
+                        }
                     }
+                    self.orderedIDs = newIDs
+                    self.rowsByID = updatedRows
+                    if !changedRankIDs.isEmpty {
+                        var rankSnapshot = self.dataSource.snapshot()
+                        let validChanged = changedRankIDs.filter { rankSnapshot.indexOfItem($0) != nil }
+                        if !validChanged.isEmpty {
+                            rankSnapshot.reconfigureItems(validChanged)
+                            self.dataSource.apply(rankSnapshot, animatingDifferences: false)
+                        }
+                    }
+                    self.onReorder?(newIDs)
                 }
-                self.orderedIDs = newIDs
-                self.rowsByID = updatedRows
-                if !changedRankIDs.isEmpty {
-                    var rankSnapshot = transaction.finalSnapshot
-                    rankSnapshot.reconfigureItems(changedRankIDs)
-                    self.dataSource.apply(rankSnapshot, animatingDifferences: false)
-                }
-                self.onReorder?(newIDs)
             }
 
             return collectionView
@@ -566,16 +571,19 @@ private struct QueueCollectionView: UIViewRepresentable {
             rowsByID = newRowsByID
             self.summaryText = summaryText
 
+            let needsDataSourceApply = !hasAppliedInitialSnapshot || newIDs != previousIDs || !changedIDs.isEmpty
             let shouldAnimate = hasAppliedInitialSnapshot && (newIDs != previousIDs)
             hasAppliedInitialSnapshot = true
 
-            var snapshot = NSDiffableDataSourceSnapshot<Int, UUID>()
-            snapshot.appendSections([0])
-            snapshot.appendItems(newIDs, toSection: 0)
-            if !changedIDs.isEmpty {
-                snapshot.reconfigureItems(changedIDs)
+            if needsDataSourceApply {
+                var snapshot = NSDiffableDataSourceSnapshot<Int, UUID>()
+                snapshot.appendSections([0])
+                snapshot.appendItems(newIDs, toSection: 0)
+                if !changedIDs.isEmpty {
+                    snapshot.reconfigureItems(changedIDs)
+                }
+                dataSource.apply(snapshot, animatingDifferences: shouldAnimate)
             }
-            dataSource.apply(snapshot, animatingDifferences: shouldAnimate)
 
             if summaryText != previousSummaryText,
                let headerView = collectionView.supplementaryView(
