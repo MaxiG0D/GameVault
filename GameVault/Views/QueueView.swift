@@ -68,7 +68,7 @@ struct QueueView: View {
                         onMoveToTop: moveToTop(id:),
                         onDelete: deleteGame(id:)
                     )
-                    .ignoresSafeArea(.container, edges: [.top, .bottom])
+                    .background(Color.gvBackground)
                     #else
                     List {
                         Section {
@@ -337,7 +337,7 @@ private struct QueueRowContent: View {
 }
 
 #if os(iOS)
-private struct QueueCollectionView: UIViewControllerRepresentable {
+private struct QueueCollectionView: UIViewRepresentable {
     let rows: [QueueRowSnapshot]
     let summaryText: String
     let onSelect: (UUID) -> Void
@@ -346,276 +346,275 @@ private struct QueueCollectionView: UIViewControllerRepresentable {
     let onMoveToTop: (UUID) -> Void
     let onDelete: (UUID) -> Void
 
-    func makeUIViewController(context: Context) -> QueueCollectionViewController {
-        let controller = QueueCollectionViewController()
-        controller.onSelect = onSelect
-        controller.onReorder = onReorder
-        controller.onStartPlaying = onStartPlaying
-        controller.onMoveToTop = onMoveToTop
-        controller.onDelete = onDelete
-        controller.apply(rows: rows, summaryText: summaryText)
-        return controller
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
     }
 
-    func updateUIViewController(_ controller: QueueCollectionViewController, context: Context) {
-        controller.onSelect = onSelect
-        controller.onReorder = onReorder
-        controller.onStartPlaying = onStartPlaying
-        controller.onMoveToTop = onMoveToTop
-        controller.onDelete = onDelete
-        controller.apply(rows: rows, summaryText: summaryText)
-    }
-}
-
-private final class QueueCollectionViewController: UIViewController, UICollectionViewDelegate {
-    var onSelect: ((UUID) -> Void)?
-    var onReorder: (([UUID]) -> Void)?
-    var onStartPlaying: ((UUID) -> Void)?
-    var onMoveToTop: ((UUID) -> Void)?
-    var onDelete: ((UUID) -> Void)?
-
-    private var collectionView: UICollectionView!
-    private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>!
-
-    private var orderedIDs: [UUID] = []
-    private var rowsByID: [UUID: QueueRowSnapshot] = [:]
-    private var summaryText: String = ""
-    private var hasAppliedInitialSnapshot = false
-    private var pendingRows: [QueueRowSnapshot]?
-    private var pendingSummaryText: String?
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        setupCollectionView()
-        if let pendingRows, let pendingSummaryText {
-            self.pendingRows = nil
-            self.pendingSummaryText = nil
-            apply(rows: pendingRows, summaryText: pendingSummaryText)
-        }
+    func makeUIView(context: Context) -> UICollectionView {
+        let coordinator = context.coordinator
+        coordinator.onSelect = onSelect
+        coordinator.onReorder = onReorder
+        coordinator.onStartPlaying = onStartPlaying
+        coordinator.onMoveToTop = onMoveToTop
+        coordinator.onDelete = onDelete
+        let collectionView = coordinator.makeCollectionView()
+        coordinator.apply(rows: rows, summaryText: summaryText)
+        return collectionView
     }
 
-    private func setupCollectionView() {
-        var listConfig = UICollectionLayoutListConfiguration(appearance: .plain)
-        listConfig.backgroundColor = .systemBackground
-        listConfig.headerMode = .supplementary
-        listConfig.headerTopPadding = 0
-        listConfig.showsSeparators = true
+    func updateUIView(_ uiView: UICollectionView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.onSelect = onSelect
+        coordinator.onReorder = onReorder
+        coordinator.onStartPlaying = onStartPlaying
+        coordinator.onMoveToTop = onMoveToTop
+        coordinator.onDelete = onDelete
+        coordinator.apply(rows: rows, summaryText: summaryText)
+    }
 
-        listConfig.itemSeparatorHandler = { [weak self] indexPath, sectionConfig in
-            var config = sectionConfig
-            config.topSeparatorVisibility = .hidden
-            config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 94, bottom: 0, trailing: 0)
-            let count = self?.orderedIDs.count ?? 0
-            config.bottomSeparatorVisibility = (indexPath.item == count - 1) ? .hidden : .visible
-            return config
+    @MainActor
+    final class Coordinator: NSObject, UICollectionViewDelegate {
+        var onSelect: ((UUID) -> Void)?
+        var onReorder: (([UUID]) -> Void)?
+        var onStartPlaying: ((UUID) -> Void)?
+        var onMoveToTop: ((UUID) -> Void)?
+        var onDelete: ((UUID) -> Void)?
+
+        private var collectionView: UICollectionView!
+        private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>!
+
+        private var orderedIDs: [UUID] = []
+        private var rowsByID: [UUID: QueueRowSnapshot] = [:]
+        private var summaryText: String = ""
+        private var hasAppliedInitialSnapshot = false
+
+        func makeCollectionView() -> UICollectionView {
+            var listConfig = UICollectionLayoutListConfiguration(appearance: .plain)
+            listConfig.backgroundColor = .clear
+            listConfig.headerMode = .supplementary
+            listConfig.headerTopPadding = 0
+            listConfig.showsSeparators = true
+
+            listConfig.itemSeparatorHandler = { [weak self] indexPath, sectionConfig in
+                var config = sectionConfig
+                config.topSeparatorVisibility = .hidden
+                config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 94, bottom: 0, trailing: 0)
+                let count = self?.orderedIDs.count ?? 0
+                config.bottomSeparatorVisibility = (indexPath.item == count - 1) ? .hidden : .visible
+                return config
+            }
+
+            listConfig.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+                guard let self, let id = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
+                let action = UIContextualAction(style: .normal, title: "Start") { [weak self] _, _, completion in
+                    self?.onStartPlaying?(id)
+                    completion(true)
+                }
+                action.image = UIImage(systemName: "play.fill")
+                action.backgroundColor = .tintColor
+                let config = UISwipeActionsConfiguration(actions: [action])
+                config.performsFirstActionWithFullSwipe = true
+                return config
+            }
+
+            listConfig.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+                guard let self, let id = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
+                let action = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
+                    self?.onDelete?(id)
+                    completion(true)
+                }
+                action.image = UIImage(systemName: "trash")
+                let config = UISwipeActionsConfiguration(actions: [action])
+                config.performsFirstActionWithFullSwipe = false
+                return config
+            }
+
+            let layout = UICollectionViewCompositionalLayout.list(using: listConfig)
+            let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+            collectionView.backgroundColor = .clear
+            collectionView.isOpaque = false
+            collectionView.backgroundView = nil
+            collectionView.contentInsetAdjustmentBehavior = .never
+            collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: 24, right: 0)
+            collectionView.delegate = self
+            self.collectionView = collectionView
+
+            let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, UUID> { [weak self] cell, _, id in
+                guard let self, let row = self.rowsByID[id] else { return }
+                cell.backgroundColor = .clear
+                cell.contentConfiguration = UIHostingConfiguration {
+                    QueueRowContent(row: row)
+                }
+                .margins(.top, 8)
+                .margins(.bottom, 8)
+                .margins(.leading, 20)
+                .margins(.trailing, 8)
+                .background(.clear)
+
+                cell.configurationUpdateHandler = { [weak self] cell, state in
+                    guard let listCell = cell as? UICollectionViewListCell else { return }
+                    var bg = UIBackgroundConfiguration.clear()
+                    if state.cellDragState == .lifting || state.cellDragState == .dragging {
+                        bg.backgroundColor = .secondarySystemBackground
+                        bg.cornerRadius = 10
+                    } else if state.isHighlighted || self?.rowsByID[id]?.isSelected == true {
+                        bg.backgroundColor = .secondarySystemBackground
+                    }
+                    listCell.backgroundConfiguration = bg
+                }
+                cell.setNeedsUpdateConfiguration()
+
+                if row.showsReorderControl {
+                    cell.accessories = [
+                        .reorder(
+                            displayed: .always,
+                            options: UICellAccessory.ReorderOptions(showsVerticalSeparator: false)
+                        )
+                    ]
+                } else {
+                    cell.accessories = []
+                }
+            }
+
+            let headerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
+                elementKind: UICollectionView.elementKindSectionHeader
+            ) { [weak self] headerView, _, _ in
+                guard let self else { return }
+                self.configureHeader(headerView, text: self.summaryText)
+            }
+
+            dataSource = UICollectionViewDiffableDataSource<Int, UUID>(collectionView: collectionView) { collectionView, indexPath, id in
+                collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
+            }
+
+            dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
+                guard kind == UICollectionView.elementKindSectionHeader else { return nil }
+                return collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
+            }
+
+            dataSource.reorderingHandlers.canReorderItem = { [weak self] _ in
+                (self?.orderedIDs.count ?? 0) > 1
+            }
+
+            dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
+                guard let self else { return }
+                let newIDs = transaction.finalSnapshot.itemIdentifiers
+                var changedRankIDs: [UUID] = []
+                var updatedRows = self.rowsByID
+                for (index, id) in newIDs.enumerated() {
+                    guard let existing = updatedRows[id] else { continue }
+                    let newRank = index + 1
+                    if existing.rank != newRank {
+                        updatedRows[id] = existing.withRank(newRank)
+                        changedRankIDs.append(id)
+                    }
+                }
+                self.orderedIDs = newIDs
+                self.rowsByID = updatedRows
+                if !changedRankIDs.isEmpty {
+                    var rankSnapshot = transaction.finalSnapshot
+                    rankSnapshot.reconfigureItems(changedRankIDs)
+                    self.dataSource.apply(rankSnapshot, animatingDifferences: false)
+                }
+                self.onReorder?(newIDs)
+            }
+
+            return collectionView
         }
 
-        listConfig.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
-            guard let self, let id = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
-            let action = UIContextualAction(style: .normal, title: "Start") { [weak self] _, _, completion in
-                self?.onStartPlaying?(id)
-                completion(true)
+        private func configureHeader(_ headerView: UICollectionViewListCell, text: String) {
+            headerView.backgroundColor = .clear
+            headerView.backgroundConfiguration = UIBackgroundConfiguration.clear()
+            headerView.contentConfiguration = UIHostingConfiguration {
+                Text(text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            action.image = UIImage(systemName: "play.fill")
-            action.backgroundColor = .tintColor
-            let config = UISwipeActionsConfiguration(actions: [action])
-            config.performsFirstActionWithFullSwipe = true
-            return config
-        }
-
-        listConfig.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
-            guard let self, let id = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
-            let action = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
-                self?.onDelete?(id)
-                completion(true)
-            }
-            action.image = UIImage(systemName: "trash")
-            let config = UISwipeActionsConfiguration(actions: [action])
-            config.performsFirstActionWithFullSwipe = false
-            return config
-        }
-
-        let layout = UICollectionViewCompositionalLayout.list(using: listConfig)
-        collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
-        collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        collectionView.backgroundColor = .systemBackground
-        collectionView.delegate = self
-        collectionView.contentInsetAdjustmentBehavior = .automatic
-        view.addSubview(collectionView)
-
-        setContentScrollView(collectionView, for: .top)
-        setContentScrollView(collectionView, for: .bottom)
-
-        let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, UUID> { [weak self] cell, _, id in
-            guard let self, let row = self.rowsByID[id] else { return }
-            cell.contentConfiguration = UIHostingConfiguration {
-                QueueRowContent(row: row)
-            }
-            .margins(.top, 8)
+            .margins(.top, 4)
             .margins(.bottom, 8)
             .margins(.leading, 20)
-            .margins(.trailing, 8)
+            .margins(.trailing, 20)
+            .background(.clear)
+        }
 
-            var bg = UIBackgroundConfiguration.listCell()
-            bg.backgroundColor = row.isSelected ? .secondarySystemBackground : .systemBackground
-            cell.backgroundConfiguration = bg
+        func apply(rows: [QueueRowSnapshot], summaryText: String) {
+            let newIDs = rows.map(\.id)
+            let newRowsByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+            let previousIDs = orderedIDs
+            let previousRowsByID = rowsByID
+            let previousSummaryText = self.summaryText
 
-            if row.showsReorderControl {
-                cell.accessories = [
-                    .reorder(
-                        displayed: .always,
-                        options: UICellAccessory.ReorderOptions(showsVerticalSeparator: false)
-                    )
-                ]
-            } else {
-                cell.accessories = []
+            let changedIDs = newIDs.filter { id in
+                guard let old = previousRowsByID[id], let current = newRowsByID[id] else { return false }
+                return old != current
+            }
+
+            orderedIDs = newIDs
+            rowsByID = newRowsByID
+            self.summaryText = summaryText
+
+            let shouldAnimate = hasAppliedInitialSnapshot && (newIDs != previousIDs)
+            hasAppliedInitialSnapshot = true
+
+            var snapshot = NSDiffableDataSourceSnapshot<Int, UUID>()
+            snapshot.appendSections([0])
+            snapshot.appendItems(newIDs, toSection: 0)
+            if !changedIDs.isEmpty {
+                snapshot.reconfigureItems(changedIDs)
+            }
+            dataSource.apply(snapshot, animatingDifferences: shouldAnimate)
+
+            if summaryText != previousSummaryText,
+               let headerView = collectionView.supplementaryView(
+                   forElementKind: UICollectionView.elementKindSectionHeader,
+                   at: IndexPath(item: 0, section: 0)
+               ) as? UICollectionViewListCell {
+                configureHeader(headerView, text: summaryText)
             }
         }
 
-        let headerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
-            elementKind: UICollectionView.elementKindSectionHeader
-        ) { [weak self] headerView, _, _ in
-            guard let self else { return }
-            self.configureHeader(headerView, text: self.summaryText)
+        func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+            collectionView.deselectItem(at: indexPath, animated: true)
+            guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
+            onSelect?(id)
         }
 
-        dataSource = UICollectionViewDiffableDataSource<Int, UUID>(collectionView: collectionView) { collectionView, indexPath, id in
-            collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
-        }
-
-        dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
-            guard kind == UICollectionView.elementKindSectionHeader else { return nil }
-            return collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
-        }
-
-        dataSource.reorderingHandlers.canReorderItem = { [weak self] _ in
-            (self?.orderedIDs.count ?? 0) > 1
-        }
-
-        dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
-            guard let self else { return }
-            let newIDs = transaction.finalSnapshot.itemIdentifiers
-            var changedRankIDs: [UUID] = []
-            var updatedRows = self.rowsByID
-            for (index, id) in newIDs.enumerated() {
-                guard let existing = updatedRows[id] else { continue }
-                let newRank = index + 1
-                if existing.rank != newRank {
-                    updatedRows[id] = existing.withRank(newRank)
-                    changedRankIDs.append(id)
-                }
+        func collectionView(
+            _ collectionView: UICollectionView,
+            contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+            point: CGPoint
+        ) -> UIContextMenuConfiguration? {
+            guard let indexPath = indexPaths.first,
+                  let id = dataSource.itemIdentifier(for: indexPath),
+                  let row = rowsByID[id] else {
+                return nil
             }
-            self.orderedIDs = newIDs
-            self.rowsByID = updatedRows
-            if !changedRankIDs.isEmpty {
-                var rankSnapshot = transaction.finalSnapshot
-                rankSnapshot.reconfigureItems(changedRankIDs)
-                self.dataSource.apply(rankSnapshot, animatingDifferences: false)
-            }
-            self.onReorder?(newIDs)
-        }
-    }
 
-    private func configureHeader(_ headerView: UICollectionViewListCell, text: String) {
-        headerView.contentConfiguration = UIHostingConfiguration {
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .margins(.top, 4)
-        .margins(.bottom, 8)
-        .margins(.leading, 20)
-        .margins(.trailing, 20)
-
-        var bg = UIBackgroundConfiguration.listHeader()
-        bg.backgroundColor = .systemBackground
-        headerView.backgroundConfiguration = bg
-    }
-
-    func apply(rows: [QueueRowSnapshot], summaryText: String) {
-        guard isViewLoaded else {
-            pendingRows = rows
-            pendingSummaryText = summaryText
-            return
-        }
-
-        let newIDs = rows.map(\.id)
-        let newRowsByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
-        let previousIDs = orderedIDs
-        let previousRowsByID = rowsByID
-        let previousSummaryText = self.summaryText
-
-        let changedIDs = newIDs.filter { id in
-            guard let old = previousRowsByID[id], let current = newRowsByID[id] else { return false }
-            return old != current
-        }
-
-        orderedIDs = newIDs
-        rowsByID = newRowsByID
-        self.summaryText = summaryText
-
-        let shouldAnimate = hasAppliedInitialSnapshot && (newIDs != previousIDs)
-        hasAppliedInitialSnapshot = true
-
-        var snapshot = NSDiffableDataSourceSnapshot<Int, UUID>()
-        snapshot.appendSections([0])
-        snapshot.appendItems(newIDs, toSection: 0)
-        if !changedIDs.isEmpty {
-            snapshot.reconfigureItems(changedIDs)
-        }
-        dataSource.apply(snapshot, animatingDifferences: shouldAnimate)
-
-        if summaryText != previousSummaryText,
-           let headerView = collectionView.supplementaryView(
-               forElementKind: UICollectionView.elementKindSectionHeader,
-               at: IndexPath(item: 0, section: 0)
-           ) as? UICollectionViewListCell {
-            configureHeader(headerView, text: summaryText)
-        }
-    }
-
-    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        collectionView.deselectItem(at: indexPath, animated: true)
-        guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
-        onSelect?(id)
-    }
-
-    func collectionView(
-        _ collectionView: UICollectionView,
-        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
-        point: CGPoint
-    ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first,
-              let id = dataSource.itemIdentifier(for: indexPath),
-              let row = rowsByID[id] else {
-            return nil
-        }
-
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            var actions: [UIAction] = [
-                UIAction(title: "Start Playing", image: UIImage(systemName: "play.fill")) { [weak self] _ in
-                    self?.onStartPlaying?(id)
-                }
-            ]
-            if row.rank > 1 {
-                actions.append(
-                    UIAction(title: "Move to Top", image: UIImage(systemName: "arrow.up.to.line")) { [weak self] _ in
-                        self?.onMoveToTop?(id)
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                var actions: [UIAction] = [
+                    UIAction(title: "Start Playing", image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                        self?.onStartPlaying?(id)
                     }
-                )
+                ]
+                if row.rank > 1 {
+                    actions.append(
+                        UIAction(title: "Move to Top", image: UIImage(systemName: "arrow.up.to.line")) { [weak self] _ in
+                            self?.onMoveToTop?(id)
+                        }
+                    )
+                }
+                let deleteAction = UIAction(
+                    title: "Delete",
+                    image: UIImage(systemName: "trash"),
+                    attributes: .destructive
+                ) { [weak self] _ in
+                    self?.onDelete?(id)
+                }
+                let topMenu = UIMenu(options: .displayInline, children: actions)
+                return UIMenu(children: [topMenu, deleteAction])
             }
-            let deleteAction = UIAction(
-                title: "Delete",
-                image: UIImage(systemName: "trash"),
-                attributes: .destructive
-            ) { [weak self] _ in
-                self?.onDelete?(id)
-            }
-            let topMenu = UIMenu(options: .displayInline, children: actions)
-            return UIMenu(children: [topMenu, deleteAction])
         }
     }
 }
