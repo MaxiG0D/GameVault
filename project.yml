@@ -1,0 +1,137 @@
+name: GameVault
+options:
+  bundleIdPrefix: com.maxgariepy
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+
+targets:
+  GameVault:
+    type: application
+    supportedDestinations:
+      - iOS
+      - macOS
+    sources:
+      - path: GameVault
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_NAME: GameVault
+        PRODUCT_BUNDLE_IDENTIFIER: com.maxgariepy.GameVault
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: GameVault
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.entertainment"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: GameVault/Resources/GameVault.entitlements
+        ENABLE_APP_SANDBOX: YES
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - target: GameVaultWidgets-iOS
+        embed: true
+        destinationFilters: [iOS]
+      - target: GameVaultWidgets-macOS
+        embed: true
+        destinationFilters: [macOS]
+
+  GameVaultWidgets-iOS:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GameVaultWidgets
+      - path: Shared
+    info:
+      path: GameVaultWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: GameVault
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: GameVaultWidgets-iOS
+        PRODUCT_MODULE_NAME: GameVaultWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.maxgariepy.GameVault.Widgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_ENTITLEMENTS: GameVaultWidgets/GameVaultWidgets-iOS.entitlements
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  GameVaultWidgets-macOS:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: GameVaultWidgets
+      - path: Shared
+    info:
+      path: GameVaultWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: GameVault
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: GameVaultWidgets-macOS
+        PRODUCT_MODULE_NAME: GameVaultWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.maxgariepy.GameVault.Widgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_ENTITLEMENTS: GameVaultWidgets/GameVaultWidgets-macOS.entitlements
+        ENABLE_APP_SANDBOX: YES
+        SKIP_INSTALL: YES
+
+  GameVaultTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: GameVaultTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maxgariepy.GameVaultTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/GameVault.app/Contents/MacOS/GameVault"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: GameVault
+
+schemes:
+  GameVault:
+    build:
+      targets:
+        GameVault: all
+        GameVaultTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - GameVaultTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

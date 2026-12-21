@@ -1,0 +1,900 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0285E327C8B2A42DA24A1168 /* DurationFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B51369BC66E873661696BD5 /* DurationFormatter.swift */; };
+		0B13F0E3791B520A45AE0074 /* PlatformHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A4315061EAE0BB3C6057C7 /* PlatformHelpers.swift */; };
+		0BC5429723B45B25F73AB1DA /* GameEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AF4D04D91A0D3D8C33320E /* GameEntry.swift */; };
+		1346770978EE484692261E5D /* GameStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEA9EE97787225C34D5BA05 /* GameStatus.swift */; };
+		1801D1ECABFC0D77247066CD /* TimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5902774E586DF87E89D55014 /* TimelineView.swift */; };
+		1B0823D782C9B52981724BBE /* AddGameSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0241DDFA1D914967477BF91 /* AddGameSheet.swift */; };
+		1C09DEFB3823BD94CDE30DF9 /* GameStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEA9EE97787225C34D5BA05 /* GameStatus.swift */; };
+		2180AB32EE4EEA6B4805F8D3 /* GameVaultWidgets-macOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D2A36BB89F012B670370CB36 /* GameVaultWidgets-macOS.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2944CCA132DFE96478C52200 /* PlayingTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91445F60D0BEBEFD30BE7628 /* PlayingTimelineProvider.swift */; };
+		2D00C864C894775405CFA1A9 /* PlaySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70007661340CB23B71C5C761 /* PlaySession.swift */; };
+		2D3BE9E6695F1575599C0587 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B511361E8B0CDA5D9140CD /* RootView.swift */; };
+		3334C1D365CF2CA8EA8BB46B /* EditGameSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */; };
+		3AE30D92D046AAEE2096E65E /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F53E54FD9EBF3BC733EEFF5 /* LibraryView.swift */; };
+		40DDDDC31E2F13A2D2AEF9D9 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B617C256524C9883A253557 /* SharedModelContainer.swift */; };
+		434545D48503C76287CA0133 /* CoverImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D96E7383BD661788FDCF4FC /* CoverImageCache.swift */; };
+		43D06C8459B866FFDCE68F95 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52C3B0224BF547404621AB01 /* Motion.swift */; };
+		486674BF4125AEB546BDAC60 /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 611EEA12064686D90C669D2A /* AppConstants.swift */; };
+		4F24239225B923E71D7E50A4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5A15C4ED6C26F57C4B82A884 /* Assets.xcassets */; };
+		500A8F631E72CA5065AA55C9 /* PlayingWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206E76AC7657C12AE836003D /* PlayingWidgets.swift */; };
+		50DFF3DD2435B227B8670EC7 /* GameEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C139A2FC9044D92056BA383C /* GameEntryTests.swift */; };
+		548658D375BE203CE755C91E /* GameVaultWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981EA4190F18BA617FFC5BED /* GameVaultWidgetsBundle.swift */; };
+		5FDA75E689D2DB133C63349F /* TimeToBeatMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C964CF4361A697FA4F7D5E /* TimeToBeatMode.swift */; };
+		60BA9593809A9B1B1C3AC3E9 /* PlayingWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206E76AC7657C12AE836003D /* PlayingWidgets.swift */; };
+		61961ABECAE76E86F13D7F6A /* DurationFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B51369BC66E873661696BD5 /* DurationFormatter.swift */; };
+		6734E5A8C02B23279F8531B4 /* AdaptiveGameSplit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE4D340795C3F733B1BC326 /* AdaptiveGameSplit.swift */; };
+		680B6F751B91D3369BA003DA /* PlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93FDD86DA1F9EA98F85331A /* PlayingView.swift */; };
+		6E99720CFB2D823DB90910BA /* TimeToBeatMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C964CF4361A697FA4F7D5E /* TimeToBeatMode.swift */; };
+		6EE1A704B6B9C979A9BD41CB /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 611EEA12064686D90C669D2A /* AppConstants.swift */; };
+		70C8A85644124C8CAE6BDC7C /* GameDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7172D1334E402B415E389C /* GameDetailView.swift */; };
+		8FF29EC9260A96A3509962DE /* SampleDataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */; };
+		9B5742E801A09CF84DA1F79F /* TimeToBeatMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C964CF4361A697FA4F7D5E /* TimeToBeatMode.swift */; };
+		9D3B23AA854A64BC151A1877 /* GameStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEA9EE97787225C34D5BA05 /* GameStatus.swift */; };
+		A7FD58E18541EB2E8CD291F0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B5850245434254B5F09C66 /* SettingsView.swift */; };
+		B1B4AE45D09C07978952A3A8 /* GameVaultWidgets-iOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B20EC7E5A8A7075B2F894764 /* GameVaultWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981EA4190F18BA617FFC5BED /* GameVaultWidgetsBundle.swift */; };
+		BB471D67B67DB4BEB7BFA379 /* CoverPosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE2FB10FE92968CD28A60AE /* CoverPosterView.swift */; };
+		BE782FCA3BB53EFC67264B88 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20F625E062F402FF37ED0F2 /* AppCoordinator.swift */; };
+		C707C9F0C26961C6FA0F53ED /* DurationFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B51369BC66E873661696BD5 /* DurationFormatter.swift */; };
+		C8505ACBDEA9E79479432187 /* ThinProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E85AA3A942EA4A81EF474CFB /* ThinProgressBar.swift */; };
+		C9413818B67DDC8279AF2D28 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B617C256524C9883A253557 /* SharedModelContainer.swift */; };
+		CE6CEB2B2FC920EA9F95C0BC /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF4A1F9D11B546398BDBB506 /* QueueView.swift */; };
+		D3315255633CF6357B49811E /* PlayingTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91445F60D0BEBEFD30BE7628 /* PlayingTimelineProvider.swift */; };
+		D7017ECA5D531FB99CE55E90 /* GameEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AF4D04D91A0D3D8C33320E /* GameEntry.swift */; };
+		DA10CF78AED781F2B366085C /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 611EEA12064686D90C669D2A /* AppConstants.swift */; };
+		DA6C43A22A43B04A9275ED48 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B617C256524C9883A253557 /* SharedModelContainer.swift */; };
+		DB2043297EB704976ED2F6A8 /* CoverImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D96E7383BD661788FDCF4FC /* CoverImageCache.swift */; };
+		DBFDC9B2B80FE6818A5DB915 /* PlaySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70007661340CB23B71C5C761 /* PlaySession.swift */; };
+		E456694DD5DF79F762A77A5E /* SampleDataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */; };
+		E780B7EE5DD65F432C9393C2 /* GameEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AF4D04D91A0D3D8C33320E /* GameEntry.swift */; };
+		E8CC3E2BF3A00AC52B209627 /* TenStarRatingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD31DAEF9CE43EE7FEC7EC4 /* TenStarRatingView.swift */; };
+		E9C4A79370DFABEEB0DE1C82 /* GameVaultApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55C50E61476C828CEA6D5BF /* GameVaultApp.swift */; };
+		E9C92F4DDB28166F4A855B78 /* SampleDataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */; };
+		EACEF052A190034B3058C758 /* LogSessionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27FD054E274995821431E0B6 /* LogSessionSheet.swift */; };
+		EB3E11854841AC1CABCA1820 /* PlaySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70007661340CB23B71C5C761 /* PlaySession.swift */; };
+		EFA04FFB18DA070B1B5C9E72 /* CoverImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D96E7383BD661788FDCF4FC /* CoverImageCache.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		120D4A567404CA3C0F231226 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2BB6BDB9BAE1BB8966C2E448 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4E13F27B29E51A021391B16B;
+			remoteInfo = "GameVaultWidgets-macOS";
+		};
+		DA6D26DB88B72F55B10BEC08 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2BB6BDB9BAE1BB8966C2E448 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F87F409971C556E08E099B2A;
+			remoteInfo = "GameVaultWidgets-iOS";
+		};
+		E52AD352338EB1821EF9861C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2BB6BDB9BAE1BB8966C2E448 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9A657F8F35821AFF58ECD3D1;
+			remoteInfo = GameVault;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		52A161CD820E04216BB187C1 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B1B4AE45D09C07978952A3A8 /* GameVaultWidgets-iOS.appex in Embed Foundation Extensions */,
+				2180AB32EE4EEA6B4805F8D3 /* GameVaultWidgets-macOS.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0B51369BC66E873661696BD5 /* DurationFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DurationFormatter.swift; sourceTree = "<group>"; };
+		0B617C256524C9883A253557 /* SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedModelContainer.swift; sourceTree = "<group>"; };
+		0D96E7383BD661788FDCF4FC /* CoverImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverImageCache.swift; sourceTree = "<group>"; };
+		13C964CF4361A697FA4F7D5E /* TimeToBeatMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeToBeatMode.swift; sourceTree = "<group>"; };
+		19AF4D04D91A0D3D8C33320E /* GameEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEntry.swift; sourceTree = "<group>"; };
+		206E76AC7657C12AE836003D /* PlayingWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingWidgets.swift; sourceTree = "<group>"; };
+		27FD054E274995821431E0B6 /* LogSessionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogSessionSheet.swift; sourceTree = "<group>"; };
+		2A7172D1334E402B415E389C /* GameDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDetailView.swift; sourceTree = "<group>"; };
+		2BEA9EE97787225C34D5BA05 /* GameStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStatus.swift; sourceTree = "<group>"; };
+		2F53E54FD9EBF3BC733EEFF5 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		3CE4D340795C3F733B1BC326 /* AdaptiveGameSplit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveGameSplit.swift; sourceTree = "<group>"; };
+		4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "GameVaultWidgets-iOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		52C3B0224BF547404621AB01 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
+		57B5850245434254B5F09C66 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		5902774E586DF87E89D55014 /* TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineView.swift; sourceTree = "<group>"; };
+		5A15C4ED6C26F57C4B82A884 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		611EEA12064686D90C669D2A /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConstants.swift; sourceTree = "<group>"; };
+		70007661340CB23B71C5C761 /* PlaySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaySession.swift; sourceTree = "<group>"; };
+		78AF2BD37752B34D9D753E17 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8BC0148F739792C7BEB27B1E /* GameVaultWidgets-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "GameVaultWidgets-macOS.entitlements"; sourceTree = "<group>"; };
+		91445F60D0BEBEFD30BE7628 /* PlayingTimelineProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingTimelineProvider.swift; sourceTree = "<group>"; };
+		932C28CE680F651EAFDB87CD /* GameVaultTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GameVaultTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		981EA4190F18BA617FFC5BED /* GameVaultWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameVaultWidgetsBundle.swift; sourceTree = "<group>"; };
+		A0241DDFA1D914967477BF91 /* AddGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddGameSheet.swift; sourceTree = "<group>"; };
+		A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleDataSeeder.swift; sourceTree = "<group>"; };
+		AEE2FB10FE92968CD28A60AE /* CoverPosterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverPosterView.swift; sourceTree = "<group>"; };
+		AF6B3498E5B5662C36B06535 /* GameVault.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GameVault.entitlements; sourceTree = "<group>"; };
+		BA3835AB92F4A294C18AB095 /* GameVaultWidgets-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "GameVaultWidgets-iOS.entitlements"; sourceTree = "<group>"; };
+		C139A2FC9044D92056BA383C /* GameEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEntryTests.swift; sourceTree = "<group>"; };
+		CF4A1F9D11B546398BDBB506 /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
+		D2A36BB89F012B670370CB36 /* GameVaultWidgets-macOS.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "GameVaultWidgets-macOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1A4315061EAE0BB3C6057C7 /* PlatformHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformHelpers.swift; sourceTree = "<group>"; };
+		E325AF4BE0248C7A9F772582 /* GameVault.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GameVault.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E7B511361E8B0CDA5D9140CD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		E85AA3A942EA4A81EF474CFB /* ThinProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThinProgressBar.swift; sourceTree = "<group>"; };
+		EDD31DAEF9CE43EE7FEC7EC4 /* TenStarRatingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenStarRatingView.swift; sourceTree = "<group>"; };
+		F20F625E062F402FF37ED0F2 /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
+		F55C50E61476C828CEA6D5BF /* GameVaultApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameVaultApp.swift; sourceTree = "<group>"; };
+		F93FDD86DA1F9EA98F85331A /* PlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingView.swift; sourceTree = "<group>"; };
+		FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditGameSheet.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0372D22281A3432CF0782769 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				0D96E7383BD661788FDCF4FC /* CoverImageCache.swift */,
+				A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		09289A09C39A1922240D4FEC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E325AF4BE0248C7A9F772582 /* GameVault.app */,
+				932C28CE680F651EAFDB87CD /* GameVaultTests.xctest */,
+				4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */,
+				D2A36BB89F012B670370CB36 /* GameVaultWidgets-macOS.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2B2F293F12975075085D971A /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				0B617C256524C9883A253557 /* SharedModelContainer.swift */,
+			);
+			path = Persistence;
+			sourceTree = "<group>";
+		};
+		2F4653921D39CA4C83C19BDE /* GameVaultTests */ = {
+			isa = PBXGroup;
+			children = (
+				C139A2FC9044D92056BA383C /* GameEntryTests.swift */,
+			);
+			path = GameVaultTests;
+			sourceTree = "<group>";
+		};
+		49904F65B1561590CCE92CC1 /* GameVaultWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				BA3835AB92F4A294C18AB095 /* GameVaultWidgets-iOS.entitlements */,
+				8BC0148F739792C7BEB27B1E /* GameVaultWidgets-macOS.entitlements */,
+				981EA4190F18BA617FFC5BED /* GameVaultWidgetsBundle.swift */,
+				78AF2BD37752B34D9D753E17 /* Info.plist */,
+				91445F60D0BEBEFD30BE7628 /* PlayingTimelineProvider.swift */,
+				206E76AC7657C12AE836003D /* PlayingWidgets.swift */,
+			);
+			path = GameVaultWidgets;
+			sourceTree = "<group>";
+		};
+		558091A605FDB143D134EAF3 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				0B51369BC66E873661696BD5 /* DurationFormatter.swift */,
+				19AF4D04D91A0D3D8C33320E /* GameEntry.swift */,
+				2BEA9EE97787225C34D5BA05 /* GameStatus.swift */,
+				70007661340CB23B71C5C761 /* PlaySession.swift */,
+				13C964CF4361A697FA4F7D5E /* TimeToBeatMode.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		634F5B5EA3EB38A9BD8A5BA2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F20F625E062F402FF37ED0F2 /* AppCoordinator.swift */,
+				F55C50E61476C828CEA6D5BF /* GameVaultApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6C8E1F3DFA91419A26FD6C7F = {
+			isa = PBXGroup;
+			children = (
+				FADC0656E5310D85F30B91E3 /* GameVault */,
+				2F4653921D39CA4C83C19BDE /* GameVaultTests */,
+				49904F65B1561590CCE92CC1 /* GameVaultWidgets */,
+				E746905B99C45E7EE5B14797 /* Shared */,
+				09289A09C39A1922240D4FEC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7A5F7DF9D18F42B1FAF4829F /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				3CE4D340795C3F733B1BC326 /* AdaptiveGameSplit.swift */,
+				A0241DDFA1D914967477BF91 /* AddGameSheet.swift */,
+				FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */,
+				2A7172D1334E402B415E389C /* GameDetailView.swift */,
+				2F53E54FD9EBF3BC733EEFF5 /* LibraryView.swift */,
+				27FD054E274995821431E0B6 /* LogSessionSheet.swift */,
+				F93FDD86DA1F9EA98F85331A /* PlayingView.swift */,
+				CF4A1F9D11B546398BDBB506 /* QueueView.swift */,
+				E7B511361E8B0CDA5D9140CD /* RootView.swift */,
+				57B5850245434254B5F09C66 /* SettingsView.swift */,
+				5902774E586DF87E89D55014 /* TimelineView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		982CF82C662C13D7A5188CB9 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5A15C4ED6C26F57C4B82A884 /* Assets.xcassets */,
+				AF6B3498E5B5662C36B06535 /* GameVault.entitlements */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		AD77DFB4509D75735F4C07A5 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				AEE2FB10FE92968CD28A60AE /* CoverPosterView.swift */,
+				52C3B0224BF547404621AB01 /* Motion.swift */,
+				E1A4315061EAE0BB3C6057C7 /* PlatformHelpers.swift */,
+				EDD31DAEF9CE43EE7FEC7EC4 /* TenStarRatingView.swift */,
+				E85AA3A942EA4A81EF474CFB /* ThinProgressBar.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		E746905B99C45E7EE5B14797 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				611EEA12064686D90C669D2A /* AppConstants.swift */,
+				558091A605FDB143D134EAF3 /* Models */,
+				2B2F293F12975075085D971A /* Persistence */,
+				0372D22281A3432CF0782769 /* Services */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		FADC0656E5310D85F30B91E3 /* GameVault */ = {
+			isa = PBXGroup;
+			children = (
+				634F5B5EA3EB38A9BD8A5BA2 /* App */,
+				AD77DFB4509D75735F4C07A5 /* DesignSystem */,
+				982CF82C662C13D7A5188CB9 /* Resources */,
+				7A5F7DF9D18F42B1FAF4829F /* Views */,
+			);
+			path = GameVault;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4E13F27B29E51A021391B16B /* GameVaultWidgets-macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5656DE85FB5D8F439CC3F20 /* Build configuration list for PBXNativeTarget "GameVaultWidgets-macOS" */;
+			buildPhases = (
+				48985C310BE9D050A365C5E7 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "GameVaultWidgets-macOS";
+			packageProductDependencies = (
+			);
+			productName = "GameVaultWidgets-macOS";
+			productReference = D2A36BB89F012B670370CB36 /* GameVaultWidgets-macOS.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		9A657F8F35821AFF58ECD3D1 /* GameVault */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1422BBFB715D42B8720D074B /* Build configuration list for PBXNativeTarget "GameVault" */;
+			buildPhases = (
+				52E25515A81728B0012BC097 /* Sources */,
+				24EE923F061D60C8315C0041 /* Resources */,
+				52A161CD820E04216BB187C1 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				45E771CF3E8A5567261CC397 /* PBXTargetDependency */,
+				C61B0AACDD0DF508AE5AA11B /* PBXTargetDependency */,
+			);
+			name = GameVault;
+			packageProductDependencies = (
+			);
+			productName = GameVault;
+			productReference = E325AF4BE0248C7A9F772582 /* GameVault.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F193831B9C266A393C169DD4 /* GameVaultTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E62E660CC6788A8D0B734B5 /* Build configuration list for PBXNativeTarget "GameVaultTests" */;
+			buildPhases = (
+				985D815C0567A093E919A833 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B406248CCEF660ABCF753B80 /* PBXTargetDependency */,
+			);
+			name = GameVaultTests;
+			packageProductDependencies = (
+			);
+			productName = GameVaultTests;
+			productReference = 932C28CE680F651EAFDB87CD /* GameVaultTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F87F409971C556E08E099B2A /* GameVaultWidgets-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 81932AAEE594CBA9BB3C31A8 /* Build configuration list for PBXNativeTarget "GameVaultWidgets-iOS" */;
+			buildPhases = (
+				324C989FF7C686A1EBAE01FE /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "GameVaultWidgets-iOS";
+			packageProductDependencies = (
+			);
+			productName = "GameVaultWidgets-iOS";
+			productReference = 4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2BB6BDB9BAE1BB8966C2E448 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					4E13F27B29E51A021391B16B = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					9A657F8F35821AFF58ECD3D1 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					F193831B9C266A393C169DD4 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					F87F409971C556E08E099B2A = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = F452885A508E9CDC4B0A6A37 /* Build configuration list for PBXProject "GameVault" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6C8E1F3DFA91419A26FD6C7F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 09289A09C39A1922240D4FEC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9A657F8F35821AFF58ECD3D1 /* GameVault */,
+				F87F409971C556E08E099B2A /* GameVaultWidgets-iOS */,
+				4E13F27B29E51A021391B16B /* GameVaultWidgets-macOS */,
+				F193831B9C266A393C169DD4 /* GameVaultTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		24EE923F061D60C8315C0041 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F24239225B923E71D7E50A4 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		324C989FF7C686A1EBAE01FE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA10CF78AED781F2B366085C /* AppConstants.swift in Sources */,
+				DB2043297EB704976ED2F6A8 /* CoverImageCache.swift in Sources */,
+				61961ABECAE76E86F13D7F6A /* DurationFormatter.swift in Sources */,
+				0BC5429723B45B25F73AB1DA /* GameEntry.swift in Sources */,
+				9D3B23AA854A64BC151A1877 /* GameStatus.swift in Sources */,
+				B20EC7E5A8A7075B2F894764 /* GameVaultWidgetsBundle.swift in Sources */,
+				EB3E11854841AC1CABCA1820 /* PlaySession.swift in Sources */,
+				2944CCA132DFE96478C52200 /* PlayingTimelineProvider.swift in Sources */,
+				500A8F631E72CA5065AA55C9 /* PlayingWidgets.swift in Sources */,
+				E456694DD5DF79F762A77A5E /* SampleDataSeeder.swift in Sources */,
+				40DDDDC31E2F13A2D2AEF9D9 /* SharedModelContainer.swift in Sources */,
+				5FDA75E689D2DB133C63349F /* TimeToBeatMode.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48985C310BE9D050A365C5E7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6EE1A704B6B9C979A9BD41CB /* AppConstants.swift in Sources */,
+				434545D48503C76287CA0133 /* CoverImageCache.swift in Sources */,
+				0285E327C8B2A42DA24A1168 /* DurationFormatter.swift in Sources */,
+				E780B7EE5DD65F432C9393C2 /* GameEntry.swift in Sources */,
+				1C09DEFB3823BD94CDE30DF9 /* GameStatus.swift in Sources */,
+				548658D375BE203CE755C91E /* GameVaultWidgetsBundle.swift in Sources */,
+				2D00C864C894775405CFA1A9 /* PlaySession.swift in Sources */,
+				D3315255633CF6357B49811E /* PlayingTimelineProvider.swift in Sources */,
+				60BA9593809A9B1B1C3AC3E9 /* PlayingWidgets.swift in Sources */,
+				E9C92F4DDB28166F4A855B78 /* SampleDataSeeder.swift in Sources */,
+				C9413818B67DDC8279AF2D28 /* SharedModelContainer.swift in Sources */,
+				6E99720CFB2D823DB90910BA /* TimeToBeatMode.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		52E25515A81728B0012BC097 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6734E5A8C02B23279F8531B4 /* AdaptiveGameSplit.swift in Sources */,
+				1B0823D782C9B52981724BBE /* AddGameSheet.swift in Sources */,
+				486674BF4125AEB546BDAC60 /* AppConstants.swift in Sources */,
+				BE782FCA3BB53EFC67264B88 /* AppCoordinator.swift in Sources */,
+				EFA04FFB18DA070B1B5C9E72 /* CoverImageCache.swift in Sources */,
+				BB471D67B67DB4BEB7BFA379 /* CoverPosterView.swift in Sources */,
+				C707C9F0C26961C6FA0F53ED /* DurationFormatter.swift in Sources */,
+				3334C1D365CF2CA8EA8BB46B /* EditGameSheet.swift in Sources */,
+				70C8A85644124C8CAE6BDC7C /* GameDetailView.swift in Sources */,
+				D7017ECA5D531FB99CE55E90 /* GameEntry.swift in Sources */,
+				1346770978EE484692261E5D /* GameStatus.swift in Sources */,
+				E9C4A79370DFABEEB0DE1C82 /* GameVaultApp.swift in Sources */,
+				3AE30D92D046AAEE2096E65E /* LibraryView.swift in Sources */,
+				EACEF052A190034B3058C758 /* LogSessionSheet.swift in Sources */,
+				43D06C8459B866FFDCE68F95 /* Motion.swift in Sources */,
+				0B13F0E3791B520A45AE0074 /* PlatformHelpers.swift in Sources */,
+				DBFDC9B2B80FE6818A5DB915 /* PlaySession.swift in Sources */,
+				680B6F751B91D3369BA003DA /* PlayingView.swift in Sources */,
+				CE6CEB2B2FC920EA9F95C0BC /* QueueView.swift in Sources */,
+				2D3BE9E6695F1575599C0587 /* RootView.swift in Sources */,
+				8FF29EC9260A96A3509962DE /* SampleDataSeeder.swift in Sources */,
+				A7FD58E18541EB2E8CD291F0 /* SettingsView.swift in Sources */,
+				DA6C43A22A43B04A9275ED48 /* SharedModelContainer.swift in Sources */,
+				E8CC3E2BF3A00AC52B209627 /* TenStarRatingView.swift in Sources */,
+				C8505ACBDEA9E79479432187 /* ThinProgressBar.swift in Sources */,
+				9B5742E801A09CF84DA1F79F /* TimeToBeatMode.swift in Sources */,
+				1801D1ECABFC0D77247066CD /* TimelineView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		985D815C0567A093E919A833 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50DFF3DD2435B227B8670EC7 /* GameEntryTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		45E771CF3E8A5567261CC397 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
+			target = F87F409971C556E08E099B2A /* GameVaultWidgets-iOS */;
+			targetProxy = DA6D26DB88B72F55B10BEC08 /* PBXContainerItemProxy */;
+		};
+		B406248CCEF660ABCF753B80 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9A657F8F35821AFF58ECD3D1 /* GameVault */;
+			targetProxy = E52AD352338EB1821EF9861C /* PBXContainerItemProxy */;
+		};
+		C61B0AACDD0DF508AE5AA11B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				macos,
+			);
+			target = 4E13F27B29E51A021391B16B /* GameVaultWidgets-macOS */;
+			targetProxy = 120D4A567404CA3C0F231226 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0007AEFCDBDC9473C3B06453 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GameVault/Resources/GameVault.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = GameVault;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault;
+				PRODUCT_NAME = GameVault;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		17902639697550EDE99C0362 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "GameVaultWidgets/GameVaultWidgets-iOS.entitlements";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = GameVaultWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault.Widgets;
+				PRODUCT_MODULE_NAME = GameVaultWidgets;
+				PRODUCT_NAME = "GameVaultWidgets-iOS";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3735240CF49AEC4F9400A87D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GameVault/Resources/GameVault.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = GameVault;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault;
+				PRODUCT_NAME = GameVault;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4701E7CAAE44C59A11709AC4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVaultTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GameVault.app/Contents/MacOS/GameVault";
+			};
+			name = Debug;
+		};
+		4FFBFFCD7C7BF614644E7C68 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		756477007D646360EEA395ED /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVaultTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GameVault.app/Contents/MacOS/GameVault";
+			};
+			name = Release;
+		};
+		8C55BE17E173A25A1842A676 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "GameVaultWidgets/GameVaultWidgets-macOS.entitlements";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				INFOPLIST_FILE = GameVaultWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault.Widgets;
+				PRODUCT_MODULE_NAME = GameVaultWidgets;
+				PRODUCT_NAME = "GameVaultWidgets-macOS";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		C1B876A800F304D54288418C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "GameVaultWidgets/GameVaultWidgets-iOS.entitlements";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = GameVaultWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault.Widgets;
+				PRODUCT_MODULE_NAME = GameVaultWidgets;
+				PRODUCT_NAME = "GameVaultWidgets-iOS";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D14D332367B71828350C3ACE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "GameVaultWidgets/GameVaultWidgets-macOS.entitlements";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				INFOPLIST_FILE = GameVaultWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault.Widgets;
+				PRODUCT_MODULE_NAME = GameVaultWidgets;
+				PRODUCT_NAME = "GameVaultWidgets-macOS";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		FE408AF6F81F6484510AA7F3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1422BBFB715D42B8720D074B /* Build configuration list for PBXNativeTarget "GameVault" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0007AEFCDBDC9473C3B06453 /* Debug */,
+				3735240CF49AEC4F9400A87D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7E62E660CC6788A8D0B734B5 /* Build configuration list for PBXNativeTarget "GameVaultTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4701E7CAAE44C59A11709AC4 /* Debug */,
+				756477007D646360EEA395ED /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		81932AAEE594CBA9BB3C31A8 /* Build configuration list for PBXNativeTarget "GameVaultWidgets-iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1B876A800F304D54288418C /* Debug */,
+				17902639697550EDE99C0362 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B5656DE85FB5D8F439CC3F20 /* Build configuration list for PBXNativeTarget "GameVaultWidgets-macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D14D332367B71828350C3ACE /* Debug */,
+				8C55BE17E173A25A1842A676 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F452885A508E9CDC4B0A6A37 /* Build configuration list for PBXProject "GameVault" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4FFBFFCD7C7BF614644E7C68 /* Debug */,
+				FE408AF6F81F6484510AA7F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2BB6BDB9BAE1BB8966C2E448 /* Project object */;
+}

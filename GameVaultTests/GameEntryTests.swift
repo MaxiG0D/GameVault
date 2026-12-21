@@ -1,0 +1,132 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import GameVault
+
+@MainActor
+struct GameEntryTests {
+    @Test func playtimeCombinesAdjustmentAndSessions() throws {
+        let container = SharedModelContainer.makeContainer(inMemory: true)
+        let context = container.mainContext
+
+        let game = GameEntry(
+            title: "Metaphor: ReFantazio",
+            platform: "PS5",
+            status: .playing,
+            manualPlaytimeAdjustmentSeconds: 10 * 3600
+        )
+        context.insert(game)
+        game.logSession(durationSeconds: 90 * 60, note: "Dungeon", in: context)
+        game.logSession(durationSeconds: 30 * 60, note: "Bonds", in: context)
+
+        #expect(game.sessionPlaytimeSeconds == 2 * 3600)
+        #expect(game.totalPlaytimeSeconds == 12 * 3600)
+
+        game.setTotalPlaytime(seconds: 15 * 3600)
+        #expect(game.totalPlaytimeSeconds == 15 * 3600)
+        #expect(game.manualPlaytimeAdjustmentSeconds == 13 * 3600)
+    }
+
+    @Test func loggingSessionPromotesGameToHero() throws {
+        let container = SharedModelContainer.makeContainer(inMemory: true)
+        let context = container.mainContext
+
+        let older = Date.now.addingTimeInterval(-3 * 86_400)
+        let newer = Date.now.addingTimeInterval(-86_400)
+
+        let gameA = GameEntry(title: "Game A", status: .playing, lastPlayedAt: newer)
+        let gameB = GameEntry(title: "Game B", status: .playing, lastPlayedAt: older)
+        context.insert(gameA)
+        context.insert(gameB)
+
+        let beforeSort = [gameA, gameB].sorted { $0.heroSortDate > $1.heroSortDate }
+        #expect(beforeSort.first?.title == "Game A")
+
+        gameB.logSession(durationSeconds: 1800, date: .now, in: context)
+        let afterSort = [gameA, gameB].sorted { $0.heroSortDate > $1.heroSortDate }
+        #expect(afterSort.first?.title == "Game B")
+    }
+
+    @Test func timeToBeatOverrideAndProgressClamping() {
+        let game = GameEntry(
+            title: "Hades II",
+            status: .playing,
+            ttbHastilySeconds: 15 * 3600,
+            ttbNormallySeconds: 25 * 3600,
+            ttbCompletelySeconds: 60 * 3600,
+            preferredTTBMode: .normally,
+            manualPlaytimeAdjustmentSeconds: 12 * 3600
+        )
+
+        #expect(game.effectiveTTBSeconds == 25 * 3600)
+        #expect(game.progressFraction == 0.48)
+
+        game.preferredTTBMode = .completely
+        #expect(game.effectiveTTBSeconds == 60 * 3600)
+        #expect(game.progressFraction == 0.2)
+
+        game.ttbCustomSeconds = 10 * 3600
+        #expect(game.effectiveTTBSeconds == 10 * 3600)
+        #expect(game.progressFraction == 1.0)
+    }
+
+    @Test func statusTransitionsAndUnreleasedFlag() {
+        let futureDate = Calendar.current.date(byAdding: .month, value: 6, to: .now)!
+        let game = GameEntry(
+            title: "Upcoming Title",
+            status: .queued,
+            releaseDate: futureDate,
+            queueOrder: 2
+        )
+        #expect(game.isUnreleased == true)
+
+        game.transitionStatus(to: .playing, nextQueueOrder: 0)
+        #expect(game.status == .playing)
+        #expect(game.startedAt != nil)
+        #expect(game.lastPlayedAt != nil)
+        #expect(game.finishedAt == nil)
+
+        game.transitionStatus(to: .completed, nextQueueOrder: 0)
+        #expect(game.status == .completed)
+        #expect(game.finishedAt != nil)
+
+        game.transitionStatus(to: .queued, nextQueueOrder: 5)
+        #expect(game.status == .queued)
+        #expect(game.queueOrder == 5)
+        #expect(game.finishedAt == nil)
+    }
+
+    @Test func timelineActivityDateMatchesCorrectYear() throws {
+        let container = SharedModelContainer.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let calendar = Calendar.current
+
+        let jan2025 = calendar.date(from: DateComponents(year: 2025, month: 1, day: 15))!
+        let oct2026 = calendar.date(from: DateComponents(year: 2026, month: 10, day: 20))!
+        let may2026 = calendar.date(from: DateComponents(year: 2026, month: 5, day: 5))!
+
+        let game = GameEntry(
+            title: "Long RPG",
+            status: .completed,
+            startedAt: jan2025,
+            finishedAt: oct2026
+        )
+        context.insert(game)
+        game.logSession(durationSeconds: 3600, date: may2026, in: context)
+
+        #expect(game.activityDate(inYear: 2026, calendar: calendar) == oct2026)
+        #expect(game.activityDate(inYear: 2025, calendar: calendar) == jan2025)
+        #expect(game.activityDate(inYear: 2024, calendar: calendar) == nil)
+        #expect(game.allActivityYears(calendar: calendar) == Set([2025, 2026]))
+    }
+
+    @Test func ratingClampsToOneThroughTen() {
+        let game = GameEntry(title: "Test")
+        game.setRating(14)
+        #expect(game.rating == 10)
+        game.setRating(0)
+        #expect(game.rating == 1)
+        game.setRating(nil)
+        #expect(game.rating == nil)
+    }
+}
