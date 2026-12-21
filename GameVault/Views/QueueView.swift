@@ -80,7 +80,7 @@ struct QueueView: View {
                                             ? Color.gvSecondaryBackground
                                             : Color.gvBackground
                                     )
-                                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 16))
+                                    .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 16))
                                     .contentShape(Rectangle())
                                     .onTapGesture {
                                         coordinator.selectedGameID = row.id
@@ -297,30 +297,30 @@ private struct QueueRowContent: View {
     let row: QueueRowSnapshot
 
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: 12) {
             Text("\(row.rank)")
-                .font(.caption.weight(.medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
-                .frame(width: 18, alignment: .center)
+                .frame(width: 20, alignment: .center)
 
-            CoverPosterView(title: row.title, urlString: row.coverURLString, width: 34, cornerRadius: 5)
+            CoverPosterView(title: row.title, urlString: row.coverURLString, width: 48, cornerRadius: 6)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 Text(row.subtitle)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(row.rightLabel)
-                .font(.caption)
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .fixedSize()
@@ -409,7 +409,7 @@ private struct QueueCollectionView: UIViewRepresentable {
             listConfig.itemSeparatorHandler = { [weak self] indexPath, sectionConfig in
                 var config = sectionConfig
                 config.topSeparatorVisibility = .hidden
-                config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 94, bottom: 0, trailing: 0)
+                config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 112, bottom: 0, trailing: 0)
                 let count = self?.orderedIDs.count ?? 0
                 config.bottomSeparatorVisibility = (indexPath.item == count - 1) ? .hidden : .visible
                 return config
@@ -456,8 +456,8 @@ private struct QueueCollectionView: UIViewRepresentable {
                 cell.contentConfiguration = UIHostingConfiguration {
                     QueueRowContent(row: row)
                 }
-                .margins(.top, 8)
-                .margins(.bottom, 8)
+                .margins(.top, 10)
+                .margins(.bottom, 10)
                 .margins(.leading, 20)
                 .margins(.trailing, 8)
                 .background(.clear)

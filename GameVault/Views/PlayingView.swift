@@ -63,7 +63,7 @@ struct PlayingView: View {
 
                                 if game.id != others.last?.id {
                                     Divider()
-                                        .padding(.leading, 48)
+                                        .padding(.leading, 60)
                                 }
                             }
                         }
@@ -210,8 +210,8 @@ private struct HeroGameSection: View {
     let onOpenLogSheet: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            CoverPosterView(title: game.title, urlString: game.coverURLString, width: 76, cornerRadius: 7)
+        HStack(alignment: .top, spacing: 15) {
+            CoverPosterView(title: game.title, urlString: game.coverURLString, width: 88, cornerRadius: 8)
                 .onTapGesture(perform: onSelect)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -318,17 +318,17 @@ private struct CompactPlayingRow: View {
     let onOpenLogSheet: () -> Void
 
     var body: some View {
-        HStack(spacing: 11) {
-            CoverPosterView(title: game.title, urlString: game.coverURLString, width: 36, cornerRadius: 5)
+        HStack(spacing: 12) {
+            CoverPosterView(title: game.title, urlString: game.coverURLString, width: 48, cornerRadius: 6)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(game.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
@@ -337,7 +337,7 @@ private struct CompactPlayingRow: View {
                         ThinProgressBar(fraction: fraction, height: 2.5)
                     }
                     Text(hoursLabel)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .contentTransition(.numericText())

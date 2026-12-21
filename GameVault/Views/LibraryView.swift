@@ -181,29 +181,29 @@ struct LibraryView: View {
             LazyVStack(spacing: 0) {
                 ForEach(filteredGames) { game in
                     let isSelected = coordinator.selectedGameID == game.id
-                    HStack(spacing: 11) {
-                        CoverPosterView(title: game.title, urlString: game.coverURLString, width: 34, cornerRadius: 5)
+                    HStack(spacing: 13) {
+                        CoverPosterView(title: game.title, urlString: game.coverURLString, width: 48, cornerRadius: 6)
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(game.title)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
 
                             Text(game.platform.isEmpty ? game.status.displayName : "\(game.platform) · \(game.status.displayName)")
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                         Text(trailingLabel(for: game))
-                            .font(.caption.weight(game.rating != nil ? .semibold : .regular))
+                            .font(.footnote.weight(game.rating != nil ? .semibold : .medium))
                             .foregroundStyle(game.rating != nil ? Color.primary : Color.secondary)
                             .monospacedDigit()
                             .fixedSize()
                     }
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 10)
                     .padding(.horizontal, 20)
                     .background(isSelected ? Color.gvSecondaryBackground : Color.clear)
                     .contentShape(Rectangle())
@@ -227,7 +227,7 @@ struct LibraryView: View {
 
                     if game.id != filteredGames.last?.id {
                         Divider()
-                            .padding(.leading, 65)
+                            .padding(.leading, 81)
                     }
                 }
             }
@@ -238,7 +238,7 @@ struct LibraryView: View {
     private var gridContent: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 112, maximum: 170), spacing: 14, alignment: .top)],
+                columns: [GridItem(.adaptive(minimum: 126, maximum: 185), spacing: 14, alignment: .top)],
                 spacing: 18
             ) {
                 ForEach(filteredGames) { game in
@@ -247,13 +247,13 @@ struct LibraryView: View {
                         coordinator.selectedGameID = game.id
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 7)
+                            CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 8)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                                         .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
                                 )
                             Text(game.title)
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             HStack {
@@ -264,7 +264,7 @@ struct LibraryView: View {
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
                             }
-                            .font(.caption2)
+                            .font(.caption)
                         }
                     }
                     .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
