@@ -1,5 +1,8 @@
 import SwiftData
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct QueueView: View {
     @Environment(\.modelContext) private var modelContext
@@ -18,6 +21,22 @@ struct QueueView: View {
 
     private var totalEstimatedSeconds: Int {
         queuedGames.compactMap { $0.isUnreleased ? nil : $0.effectiveTTBSeconds }.reduce(0, +)
+    }
+
+    private var queueRowSnapshots: [QueueRowSnapshot] {
+        let showsReorder = queuedGames.count > 1
+        return queuedGames.enumerated().map { index, game in
+            QueueRowSnapshot(
+                id: game.id,
+                rank: index + 1,
+                title: game.title,
+                subtitle: rowSubtitle(for: game),
+                rightLabel: rowRightLabel(for: game),
+                coverURLString: game.coverURLString,
+                isSelected: coordinator.selectedGameID == game.id,
+                showsReorderControl: showsReorder
+            )
+        }
     }
 
     var body: some View {
@@ -39,23 +58,35 @@ struct QueueView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.gvBackground)
                 } else {
+                    #if os(iOS)
+                    QueueCollectionView(
+                        rows: queueRowSnapshots,
+                        summaryText: summaryText,
+                        onSelect: { id in coordinator.selectedGameID = id },
+                        onReorder: reorderGames(to:),
+                        onStartPlaying: startPlaying(id:),
+                        onMoveToTop: moveToTop(id:),
+                        onDelete: deleteGame(id:)
+                    )
+                    .ignoresSafeArea(.container, edges: [.top, .bottom])
+                    #else
                     List {
                         Section {
-                            ForEach(Array(queuedGames.enumerated()), id: \.element.id) { index, game in
-                                queueRow(game: game, rank: index + 1)
+                            ForEach(queueRowSnapshots) { row in
+                                QueueRowContent(row: row)
                                     .listRowBackground(
-                                        coordinator.selectedGameID == game.id
+                                        row.isSelected
                                             ? Color.gvSecondaryBackground
                                             : Color.gvBackground
                                     )
                                     .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 16))
                                     .contentShape(Rectangle())
                                     .onTapGesture {
-                                        coordinator.selectedGameID = game.id
+                                        coordinator.selectedGameID = row.id
                                     }
                                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                         Button {
-                                            startPlaying(game)
+                                            startPlaying(id: row.id)
                                         } label: {
                                             Label("Start", systemImage: "play.fill")
                                         }
@@ -63,23 +94,23 @@ struct QueueView: View {
                                     }
                                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                         Button(role: .destructive) {
-                                            deleteGame(game)
+                                            deleteGame(id: row.id)
                                         } label: {
                                             Label("Delete", systemImage: "trash")
                                         }
                                     }
                                     .contextMenu {
                                         Button("Start Playing", systemImage: "play.fill") {
-                                            startPlaying(game)
+                                            startPlaying(id: row.id)
                                         }
-                                        if index > 0 {
+                                        if row.rank > 1 {
                                             Button("Move to Top", systemImage: "arrow.up.to.line") {
-                                                moveToTop(from: index)
+                                                moveToTop(id: row.id)
                                             }
                                         }
                                         Divider()
                                         Button("Delete", systemImage: "trash", role: .destructive) {
-                                            deleteGame(game)
+                                            deleteGame(id: row.id)
                                         }
                                     }
                             }
@@ -92,17 +123,11 @@ struct QueueView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .background(Color.gvBackground)
+                    #endif
                 }
             }
             .navigationTitle("Queue")
             .toolbar {
-                #if os(iOS)
-                if !queuedGames.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) {
-                        EditButton()
-                    }
-                }
-                #endif
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         coordinator.openAddGame(defaultStatus: .queued)
@@ -115,6 +140,7 @@ struct QueueView: View {
         }
     }
 
+    #if os(macOS)
     private var summaryHeader: some View {
         HStack {
             Text(summaryText)
@@ -126,6 +152,7 @@ struct QueueView: View {
         }
         .padding(.bottom, 4)
     }
+    #endif
 
     private var summaryText: String {
         let countLabel = queuedGames.count == 1 ? "1 game" : "\(queuedGames.count) games"
@@ -133,37 +160,6 @@ struct QueueView: View {
             return "\(countLabel) · \(DurationFormatter.estimatedHours(seconds: totalEstimatedSeconds)) estimated"
         }
         return countLabel
-    }
-
-    private func queueRow(game: GameEntry, rank: Int) -> some View {
-        HStack(spacing: 11) {
-            Text("\(rank)")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .frame(width: 18, alignment: .center)
-
-            CoverPosterView(title: game.title, urlString: game.coverURLString, width: 34, cornerRadius: 5)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(game.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Text(rowSubtitle(for: game))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text(rowRightLabel(for: game))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .fixedSize()
-        }
     }
 
     private func rowSubtitle(for game: GameEntry) -> String {
@@ -186,6 +182,29 @@ struct QueueView: View {
         return "—"
     }
 
+    private func reorderGames(to orderedIDs: [UUID]) {
+        let byID = Dictionary(uniqueKeysWithValues: queuedGames.map { ($0.id, $0) })
+        var ordered: [GameEntry] = []
+        var seen = Set<UUID>()
+        for id in orderedIDs {
+            if let game = byID[id], seen.insert(id).inserted {
+                ordered.append(game)
+            }
+        }
+        for game in queuedGames where seen.insert(game.id).inserted {
+            ordered.append(game)
+        }
+
+        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+            for (index, game) in ordered.enumerated() {
+                game.queueOrder = index
+                game.updatedAt = .now
+            }
+            try? modelContext.save()
+        }
+        SharedModelContainer.reloadWidgets()
+    }
+
     private func moveGames(from source: IndexSet, to destination: Int) {
         var reordered = queuedGames
         reordered.move(fromOffsets: source, toOffset: destination)
@@ -203,6 +222,16 @@ struct QueueView: View {
         moveGames(from: IndexSet(integer: index), to: 0)
     }
 
+    private func moveToTop(id: UUID) {
+        guard let index = queuedGames.firstIndex(where: { $0.id == id }), index > 0 else { return }
+        moveToTop(from: index)
+    }
+
+    private func startPlaying(id: UUID) {
+        guard let game = queuedGames.first(where: { $0.id == id }) else { return }
+        startPlaying(game)
+    }
+
     private func startPlaying(_ game: GameEntry) {
         withAnimation(Motion.resolve(Motion.heroPromote, reduceMotion: reduceMotion)) {
             game.transitionStatus(to: .playing, nextQueueOrder: 0)
@@ -210,6 +239,11 @@ struct QueueView: View {
             try? modelContext.save()
         }
         SharedModelContainer.reloadWidgets()
+    }
+
+    private func deleteGame(id: UUID) {
+        guard let game = queuedGames.first(where: { $0.id == id }) else { return }
+        deleteGame(game)
     }
 
     private func deleteGame(_ game: GameEntry) {
@@ -233,3 +267,356 @@ struct QueueView: View {
         }
     }
 }
+
+private struct QueueRowSnapshot: Identifiable, Equatable {
+    let id: UUID
+    let rank: Int
+    let title: String
+    let subtitle: String
+    let rightLabel: String
+    let coverURLString: String?
+    let isSelected: Bool
+    let showsReorderControl: Bool
+
+    func withRank(_ newRank: Int) -> QueueRowSnapshot {
+        QueueRowSnapshot(
+            id: id,
+            rank: newRank,
+            title: title,
+            subtitle: subtitle,
+            rightLabel: rightLabel,
+            coverURLString: coverURLString,
+            isSelected: isSelected,
+            showsReorderControl: showsReorderControl
+        )
+    }
+}
+
+private struct QueueRowContent: View {
+    let row: QueueRowSnapshot
+
+    var body: some View {
+        HStack(spacing: 11) {
+            Text("\(row.rank)")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: 18, alignment: .center)
+
+            CoverPosterView(title: row.title, urlString: row.coverURLString, width: 34, cornerRadius: 5)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Text(row.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(row.rightLabel)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize()
+
+            #if os(macOS)
+            if row.showsReorderControl {
+                Image(systemName: "line.3.horizontal")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .padding(.leading, 4)
+            }
+            #endif
+        }
+    }
+}
+
+#if os(iOS)
+private struct QueueCollectionView: UIViewControllerRepresentable {
+    let rows: [QueueRowSnapshot]
+    let summaryText: String
+    let onSelect: (UUID) -> Void
+    let onReorder: ([UUID]) -> Void
+    let onStartPlaying: (UUID) -> Void
+    let onMoveToTop: (UUID) -> Void
+    let onDelete: (UUID) -> Void
+
+    func makeUIViewController(context: Context) -> QueueCollectionViewController {
+        let controller = QueueCollectionViewController()
+        controller.onSelect = onSelect
+        controller.onReorder = onReorder
+        controller.onStartPlaying = onStartPlaying
+        controller.onMoveToTop = onMoveToTop
+        controller.onDelete = onDelete
+        controller.apply(rows: rows, summaryText: summaryText)
+        return controller
+    }
+
+    func updateUIViewController(_ controller: QueueCollectionViewController, context: Context) {
+        controller.onSelect = onSelect
+        controller.onReorder = onReorder
+        controller.onStartPlaying = onStartPlaying
+        controller.onMoveToTop = onMoveToTop
+        controller.onDelete = onDelete
+        controller.apply(rows: rows, summaryText: summaryText)
+    }
+}
+
+private final class QueueCollectionViewController: UIViewController, UICollectionViewDelegate {
+    var onSelect: ((UUID) -> Void)?
+    var onReorder: (([UUID]) -> Void)?
+    var onStartPlaying: ((UUID) -> Void)?
+    var onMoveToTop: ((UUID) -> Void)?
+    var onDelete: ((UUID) -> Void)?
+
+    private var collectionView: UICollectionView!
+    private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>!
+
+    private var orderedIDs: [UUID] = []
+    private var rowsByID: [UUID: QueueRowSnapshot] = [:]
+    private var summaryText: String = ""
+    private var hasAppliedInitialSnapshot = false
+    private var pendingRows: [QueueRowSnapshot]?
+    private var pendingSummaryText: String?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        setupCollectionView()
+        if let pendingRows, let pendingSummaryText {
+            self.pendingRows = nil
+            self.pendingSummaryText = nil
+            apply(rows: pendingRows, summaryText: pendingSummaryText)
+        }
+    }
+
+    private func setupCollectionView() {
+        var listConfig = UICollectionLayoutListConfiguration(appearance: .plain)
+        listConfig.backgroundColor = .systemBackground
+        listConfig.headerMode = .supplementary
+        listConfig.headerTopPadding = 0
+        listConfig.showsSeparators = true
+
+        listConfig.itemSeparatorHandler = { [weak self] indexPath, sectionConfig in
+            var config = sectionConfig
+            config.topSeparatorVisibility = .hidden
+            config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 94, bottom: 0, trailing: 0)
+            let count = self?.orderedIDs.count ?? 0
+            config.bottomSeparatorVisibility = (indexPath.item == count - 1) ? .hidden : .visible
+            return config
+        }
+
+        listConfig.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+            guard let self, let id = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
+            let action = UIContextualAction(style: .normal, title: "Start") { [weak self] _, _, completion in
+                self?.onStartPlaying?(id)
+                completion(true)
+            }
+            action.image = UIImage(systemName: "play.fill")
+            action.backgroundColor = .tintColor
+            let config = UISwipeActionsConfiguration(actions: [action])
+            config.performsFirstActionWithFullSwipe = true
+            return config
+        }
+
+        listConfig.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+            guard let self, let id = self.dataSource.itemIdentifier(for: indexPath) else { return nil }
+            let action = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
+                self?.onDelete?(id)
+                completion(true)
+            }
+            action.image = UIImage(systemName: "trash")
+            let config = UISwipeActionsConfiguration(actions: [action])
+            config.performsFirstActionWithFullSwipe = false
+            return config
+        }
+
+        let layout = UICollectionViewCompositionalLayout.list(using: listConfig)
+        collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
+        collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        collectionView.backgroundColor = .systemBackground
+        collectionView.delegate = self
+        collectionView.contentInsetAdjustmentBehavior = .automatic
+        view.addSubview(collectionView)
+
+        setContentScrollView(collectionView, for: .top)
+        setContentScrollView(collectionView, for: .bottom)
+
+        let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, UUID> { [weak self] cell, _, id in
+            guard let self, let row = self.rowsByID[id] else { return }
+            cell.contentConfiguration = UIHostingConfiguration {
+                QueueRowContent(row: row)
+            }
+            .margins(.top, 8)
+            .margins(.bottom, 8)
+            .margins(.leading, 20)
+            .margins(.trailing, 8)
+
+            var bg = UIBackgroundConfiguration.listCell()
+            bg.backgroundColor = row.isSelected ? .secondarySystemBackground : .systemBackground
+            cell.backgroundConfiguration = bg
+
+            if row.showsReorderControl {
+                cell.accessories = [
+                    .reorder(
+                        displayed: .always,
+                        options: UICellAccessory.ReorderOptions(showsVerticalSeparator: false)
+                    )
+                ]
+            } else {
+                cell.accessories = []
+            }
+        }
+
+        let headerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
+            elementKind: UICollectionView.elementKindSectionHeader
+        ) { [weak self] headerView, _, _ in
+            guard let self else { return }
+            self.configureHeader(headerView, text: self.summaryText)
+        }
+
+        dataSource = UICollectionViewDiffableDataSource<Int, UUID>(collectionView: collectionView) { collectionView, indexPath, id in
+            collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
+        }
+
+        dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
+            guard kind == UICollectionView.elementKindSectionHeader else { return nil }
+            return collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
+        }
+
+        dataSource.reorderingHandlers.canReorderItem = { [weak self] _ in
+            (self?.orderedIDs.count ?? 0) > 1
+        }
+
+        dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
+            guard let self else { return }
+            let newIDs = transaction.finalSnapshot.itemIdentifiers
+            var changedRankIDs: [UUID] = []
+            var updatedRows = self.rowsByID
+            for (index, id) in newIDs.enumerated() {
+                guard let existing = updatedRows[id] else { continue }
+                let newRank = index + 1
+                if existing.rank != newRank {
+                    updatedRows[id] = existing.withRank(newRank)
+                    changedRankIDs.append(id)
+                }
+            }
+            self.orderedIDs = newIDs
+            self.rowsByID = updatedRows
+            if !changedRankIDs.isEmpty {
+                var rankSnapshot = transaction.finalSnapshot
+                rankSnapshot.reconfigureItems(changedRankIDs)
+                self.dataSource.apply(rankSnapshot, animatingDifferences: false)
+            }
+            self.onReorder?(newIDs)
+        }
+    }
+
+    private func configureHeader(_ headerView: UICollectionViewListCell, text: String) {
+        headerView.contentConfiguration = UIHostingConfiguration {
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .margins(.top, 4)
+        .margins(.bottom, 8)
+        .margins(.leading, 20)
+        .margins(.trailing, 20)
+
+        var bg = UIBackgroundConfiguration.listHeader()
+        bg.backgroundColor = .systemBackground
+        headerView.backgroundConfiguration = bg
+    }
+
+    func apply(rows: [QueueRowSnapshot], summaryText: String) {
+        guard isViewLoaded else {
+            pendingRows = rows
+            pendingSummaryText = summaryText
+            return
+        }
+
+        let newIDs = rows.map(\.id)
+        let newRowsByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let previousIDs = orderedIDs
+        let previousRowsByID = rowsByID
+        let previousSummaryText = self.summaryText
+
+        let changedIDs = newIDs.filter { id in
+            guard let old = previousRowsByID[id], let current = newRowsByID[id] else { return false }
+            return old != current
+        }
+
+        orderedIDs = newIDs
+        rowsByID = newRowsByID
+        self.summaryText = summaryText
+
+        let shouldAnimate = hasAppliedInitialSnapshot && (newIDs != previousIDs)
+        hasAppliedInitialSnapshot = true
+
+        var snapshot = NSDiffableDataSourceSnapshot<Int, UUID>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(newIDs, toSection: 0)
+        if !changedIDs.isEmpty {
+            snapshot.reconfigureItems(changedIDs)
+        }
+        dataSource.apply(snapshot, animatingDifferences: shouldAnimate)
+
+        if summaryText != previousSummaryText,
+           let headerView = collectionView.supplementaryView(
+               forElementKind: UICollectionView.elementKindSectionHeader,
+               at: IndexPath(item: 0, section: 0)
+           ) as? UICollectionViewListCell {
+            configureHeader(headerView, text: summaryText)
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        onSelect?(id)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first,
+              let id = dataSource.itemIdentifier(for: indexPath),
+              let row = rowsByID[id] else {
+            return nil
+        }
+
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            var actions: [UIAction] = [
+                UIAction(title: "Start Playing", image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                    self?.onStartPlaying?(id)
+                }
+            ]
+            if row.rank > 1 {
+                actions.append(
+                    UIAction(title: "Move to Top", image: UIImage(systemName: "arrow.up.to.line")) { [weak self] _ in
+                        self?.onMoveToTop?(id)
+                    }
+                )
+            }
+            let deleteAction = UIAction(
+                title: "Delete",
+                image: UIImage(systemName: "trash"),
+                attributes: .destructive
+            ) { [weak self] _ in
+                self?.onDelete?(id)
+            }
+            let topMenu = UIMenu(options: .displayInline, children: actions)
+            return UIMenu(children: [topMenu, deleteAction])
+        }
+    }
+}
+#endif
