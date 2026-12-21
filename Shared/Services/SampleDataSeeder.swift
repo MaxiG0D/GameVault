@@ -1,8 +1,26 @@
 import Foundation
+import OSLog
 import SwiftData
 
 @MainActor
 enum SampleDataSeeder {
+    private static let logger = Logger(subsystem: "com.maxgariepy.GameVault", category: "SampleData")
+
+    private static let sampleSignatures: Set<String> = [
+        "metaphor: refantazio::atlus",
+        "hades ii::supergiant games",
+        "sekiro: shadows die twice::fromsoftware",
+        "hollow knight: silksong::team cherry",
+        "clair obscur: expedition 33::sandfall interactive",
+        "blue prince::dogubomb",
+        "grand theft auto vi::rockstar games",
+        "elden ring::fromsoftware",
+        "balatro::localthunk",
+        "animal well::shared memory",
+        "persona 3 reload::atlus",
+        "starfield::bethesda"
+    ]
+
     private static let legacyUnfinishedSampleReviews: Set<String> = [
         "Sharp turn-based combat with the Archetype system and almost zero filler pacing. Art direction and sound design are Atlus at their best.",
         "Loved the Archetype job system and brisk pacing — almost zero filler. Atlus art direction and soundtrack at their peak.",
@@ -12,11 +30,54 @@ enum SampleDataSeeder {
         "Too many loading screens and menus; never clicked."
     ]
 
+    static func isSampleSeededGame(_ game: GameEntry) -> Bool {
+        guard game.igdbId == nil else { return false }
+        let key = "\(game.title.lowercased())::\(game.developer.lowercased())"
+        guard sampleSignatures.contains(key) else { return false }
+
+        if game.coverURLString?.contains("shared.fastly.steamstatic.com") == true {
+            return true
+        }
+        if game.title == "Grand Theft Auto VI" && game.platform == "PS5" && game.coverURLString == nil {
+            return true
+        }
+        if game.title == "Starfield"
+            && game.platform == "PC"
+            && game.coverURLString == nil
+            && game.manualPlaytimeAdjustmentSeconds == 14 * 3600 {
+            return true
+        }
+        return false
+    }
+
+    @discardableResult
+    static func pruneSampleGamesIfRealLibraryPresent(in context: ModelContext) -> Int {
+        let descriptor = FetchDescriptor<GameEntry>()
+        guard let games = try? context.fetch(descriptor), !games.isEmpty else { return 0 }
+        guard games.contains(where: { !isSampleSeededGame($0) }) else { return 0 }
+
+        let samples = games.filter { isSampleSeededGame($0) }
+        guard !samples.isEmpty else { return 0 }
+
+        for sample in samples {
+            context.delete(sample)
+        }
+        try? context.save()
+        AppConstants.sharedDefaults.set(true, forKey: AppConstants.hasDismissedSampleDataKey)
+        SharedModelContainer.reloadWidgets()
+        logger.info("Pruned \(samples.count) sample games because real library entries are present")
+        return samples.count
+    }
+
     static func seedIfNeeded(in context: ModelContext) {
+        pruneSampleGamesIfRealLibraryPresent(in: context)
         let descriptor = FetchDescriptor<GameEntry>()
         let count = (try? context.fetchCount(descriptor)) ?? 0
         if count == 0 {
-            seed(in: context)
+            let dismissed = AppConstants.sharedDefaults.bool(forKey: AppConstants.hasDismissedSampleDataKey)
+            if !SharedModelContainer.hasCloudKitEntitlement && !dismissed {
+                seed(in: context)
+            }
         } else {
             cleanupLegacySampleReviews(in: context)
         }
@@ -308,6 +369,7 @@ enum SampleDataSeeder {
             for game in all {
                 context.delete(game)
             }
+            AppConstants.sharedDefaults.set(true, forKey: AppConstants.hasDismissedSampleDataKey)
             try? context.save()
             SharedModelContainer.reloadWidgets()
         }

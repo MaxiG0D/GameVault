@@ -8,6 +8,7 @@ enum AppConstants {
     static let storeFileName = "GameVault.store"
     static let appAppearanceDefaultsKey = "gamevault.appAppearance"
     static let darkThemeDefaultsKey = "gamevault.darkTheme"
+    static let hasDismissedSampleDataKey = "gamevault.hasDismissedSampleData"
     static let detailPresentationStyleDefaultsKey = "gamevault.detailPresentationStyle"
 
     static var sharedDefaults: UserDefaults {

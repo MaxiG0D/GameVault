@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 enum GameTrackImportError: LocalizedError, Sendable {
@@ -97,6 +98,14 @@ struct GameTrackImportResult: Sendable, Equatable {
 }
 
 enum GameTrackImporter {
+    private static let logger = Logger(subsystem: "com.maxgariepy.GameVault", category: "Import")
+    private static let validYearRange = 1970...2100
+    private static let utcCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        return calendar
+    }()
+
     private static let supportedBasenames: Set<String> = [
         "games.csv",
         "diary.csv",
@@ -182,7 +191,6 @@ enum GameTrackImporter {
             let priority: Int
         }
 
-        let calendar = Calendar.current
         var drafts: [DraftGame] = []
         drafts.reserveCapacity(gameRows.count)
 
@@ -200,9 +208,9 @@ enum GameTrackImporter {
             let platform = resolvePlatform(owned: row["owned_platform"], allPlatforms: row["platforms"])
             let genres = normalizeGenres(row["genres"])
 
-            let releaseDate = parseISODate(row["release_date"])
-            let rawYear = parsePositiveInt(row["release_year"])
-            let releaseYear = rawYear ?? releaseDate.map { calendar.component(.year, from: $0) }
+            let releaseDate = sanitizeDate(parseISODate(row["release_date"]))
+            let rawYear = sanitizeYear(parsePositiveInt(row["release_year"]))
+            let releaseYear = rawYear ?? releaseDate.map { utcCalendar.component(.year, from: $0) }
 
             let stateCode = (row["game_state"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let status = mapStatus(stateCode: stateCode, legacyStatus: row["status"])
@@ -215,10 +223,10 @@ enum GameTrackImporter {
             let rating = ratingValue.map { min(10, max(1, $0)) }
 
             let reviewText = firstNonEmpty(row["review"], row["notes"])
-            let startedAt = parseISODate(row["start_date"])
-            let finishedAt = parseISODate(row["finish_date"])
-            let addedAt = parseISODate(row["added_date"]) ?? .now
-            let reviewUpdatedAt = reviewText.isEmpty ? nil : (latestReviewDateByGame[uuid] ?? finishedAt)
+            let startedAt = sanitizeDate(parseISODate(row["start_date"]))
+            let finishedAt = sanitizeDate(parseISODate(row["finish_date"]))
+            let addedAt = sanitizeDate(parseISODate(row["added_date"])) ?? .now
+            let reviewUpdatedAt = reviewText.isEmpty ? nil : (sanitizeDate(latestReviewDateByGame[uuid]) ?? finishedAt)
 
             let baseHours = Double(row["hours_played"] ?? "") ?? 0
             let extraHours = Double(row["additional_playtime"] ?? "") ?? 0
@@ -449,25 +457,42 @@ enum GameTrackImporter {
         }
 
         try context.save()
+        AppConstants.sharedDefaults.set(true, forKey: AppConstants.hasDismissedSampleDataKey)
 
-        // Prefetch high-priority posters so Playing, Queue, and recent Timeline look crisp right away.
-        let playingURLs = insertedEntries
+        // Prefetch posters in priority order so Playing, Queue, Timeline, and Widgets warm cleanly.
+        let playingEntries = insertedEntries
             .filter { $0.status == .playing }
             .sorted { $0.heroSortDate > $1.heroSortDate }
-            .map(\.coverURLString)
-        let queueURLs = insertedEntries
-            .filter { $0.status == .queued }
-            .sorted { $0.queueOrder < $1.queueOrder }
-            .prefix(12)
-            .map(\.coverURLString)
-        let completedURLs = insertedEntries
-            .filter { $0.status == .completed }
-            .sorted { ($0.finishedAt ?? .distantPast) > ($1.finishedAt ?? .distantPast) }
-            .prefix(12)
-            .map(\.coverURLString)
+        let queuedEntries = Array(
+            insertedEntries
+                .filter { $0.status == .queued }
+                .sorted { $0.queueOrder < $1.queueOrder }
+                .prefix(24)
+        )
+        let completedEntries = Array(
+            insertedEntries
+                .filter { $0.status == .completed }
+                .sorted { ($0.finishedAt ?? .distantPast) > ($1.finishedAt ?? .distantPast) }
+                .prefix(24)
+        )
+        var prioritizedIDs = Set<UUID>()
+        var prioritizedURLs: [String?] = []
+        for entry in playingEntries + queuedEntries + completedEntries + insertedEntries {
+            if prioritizedIDs.insert(entry.id).inserted {
+                prioritizedURLs.append(entry.coverURLString)
+            }
+        }
 
-        CoverImageCache.shared.prefetch(urlStrings: playingURLs + queueURLs + completedURLs)
+        CoverImageCache.shared.prefetch(urlStrings: prioritizedURLs)
         SharedModelContainer.reloadWidgets()
+
+        let storeGames = (try? context.fetch(FetchDescriptor<GameEntry>())) ?? []
+        let playingCount = storeGames.filter { $0.status == .playing }.count
+        let queuedCount = storeGames.filter { $0.status == .queued }.count
+        let onHoldCount = storeGames.filter { $0.status == .onHold }.count
+        let completedCount = storeGames.filter { $0.status == .completed }.count
+        let droppedCount = storeGames.filter { $0.status == .dropped }.count
+        logger.info("GameTrack import complete: imported=\(importedCount) skipped=\(skippedCount) sessions=\(sessionsImportedCount) totalInStore=\(storeGames.count) playing=\(playingCount) queued=\(queuedCount) onHold=\(onHoldCount) completed=\(completedCount) dropped=\(droppedCount)")
 
         return GameTrackImportResult(
             importedCount: importedCount,
@@ -561,17 +586,33 @@ enum GameTrackImporter {
         return .queued
     }
 
+    static func sanitizeYear(_ year: Int?) -> Int? {
+        guard let year, validYearRange.contains(year) else { return nil }
+        return year
+    }
+
+    static func sanitizeDate(_ date: Date?) -> Date? {
+        guard let date else { return nil }
+        let year = utcCalendar.component(.year, from: date)
+        guard validYearRange.contains(year) else { return nil }
+        return date
+    }
+
     static func normalizeIGDBCoverURL(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        let marker = "images.igdb.com/igdb/image/upload/t_original/"
+        let marker = "images.igdb.com/igdb/image/upload/"
         if let range = trimmed.range(of: marker) {
-            let filePart = String(trimmed[range.upperBound...])
-            let imageID = (filePart as NSString).deletingPathExtension
-            if !imageID.isEmpty {
-                return "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/\(imageID).jpg"
+            let tail = String(trimmed[range.upperBound...])
+            let parts = tail.split(separator: "/", maxSplits: 2, omittingEmptySubsequences: true)
+            if parts.count >= 2, parts[0].hasPrefix("t_") {
+                let filePart = String(parts[1])
+                let imageID = (filePart as NSString).deletingPathExtension
+                if !imageID.isEmpty {
+                    return "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/\(imageID).jpg"
+                }
             }
         }
         return trimmed

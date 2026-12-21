@@ -65,10 +65,10 @@ struct TimelineView: View {
         }
     }
 
-    private var visibleEntries: [TimelineEntry] {
-        guard let selectedMonth else { return timelineEntries }
+    private func visibleEntries(from entries: [TimelineEntry]) -> [TimelineEntry] {
+        guard let selectedMonth else { return entries }
         let calendar = Calendar.current
-        return timelineEntries.filter { calendar.component(.month, from: $0.date) == selectedMonth }
+        return entries.filter { calendar.component(.month, from: $0.date) == selectedMonth }
     }
 
     private var finishedCount: Int {
@@ -81,21 +81,22 @@ struct TimelineView: View {
         return allGames.filter { $0.status == .completed }.count
     }
 
-    private var playedCount: Int {
-        timelineEntries.count
-    }
-
-    private var totalHoursText: String {
+    private func totalHoursText(for entries: [TimelineEntry]) -> String {
         let calendar = Calendar.current
         let totalSeconds: Int
         if let year = selectedYear {
-            let matchingIDs = Set(timelineEntries.map(\.game.id))
+            let matchingIDs = Set(entries.map(\.game.id))
             totalSeconds = allGames.filter { matchingIDs.contains($0.id) }.reduce(0) { sum, game in
                 let sessionSum = (game.sessions ?? [])
                     .filter { calendar.component(.year, from: $0.date) == year }
                     .reduce(0) { $0 + $1.durationSeconds }
                 let adjustment = game.manualPlaytimeAdjustmentSeconds
                 if let finished = game.finishedAt, calendar.component(.year, from: finished) == year {
+                    return sum + max(0, adjustment) + sessionSum
+                }
+                if game.finishedAt == nil,
+                   let activeDate = game.lastPlayedAt ?? game.startedAt,
+                   calendar.component(.year, from: activeDate) == year {
                     return sum + max(0, adjustment) + sessionSum
                 }
                 if game.sessions?.isEmpty == true,
@@ -111,26 +112,26 @@ struct TimelineView: View {
         return DurationFormatter.hoursCompact(seconds: totalSeconds)
     }
 
-    private var averageRatingText: String {
-        let ratings = timelineEntries.compactMap(\.game.rating)
+    private func averageRatingText(for entries: [TimelineEntry]) -> String {
+        let ratings = entries.compactMap(\.game.rating)
         guard !ratings.isEmpty else { return "—" }
         let avg = Double(ratings.reduce(0, +)) / Double(ratings.count)
         return String(format: "%.1f", avg)
     }
 
-    private var monthlyBuckets: [MonthBucket] {
+    private func monthlyBuckets(from entries: [TimelineEntry]) -> [MonthBucket] {
         let calendar = Calendar.current
         return (1...12).map { month in
-            let matches = timelineEntries.filter { calendar.component(.month, from: $0.date) == month }
+            let matches = entries.filter { calendar.component(.month, from: $0.date) == month }
             let completed = matches.filter { $0.game.status == .completed }.count
             return MonthBucket(month: month, count: matches.count, completedCount: completed)
         }
     }
 
-    private var yearlyBuckets: [YearBucket] {
+    private func yearlyBuckets(from years: [Int]) -> [YearBucket] {
         let calendar = Calendar.current
-        let years = Array(availableYears.reversed().suffix(10))
-        return years.map { year in
+        let ascendingYears = Array(years.reversed())
+        return ascendingYears.map { year in
             let matches = allGames.filter { $0.activityDate(inYear: year, calendar: calendar) != nil }
             let completed = matches.filter {
                 $0.status == .completed && $0.finishedAt.map { calendar.component(.year, from: $0) == year } == true
@@ -139,8 +140,8 @@ struct TimelineView: View {
         }
     }
 
-    private var topRatedEntries: [TimelineEntry] {
-        timelineEntries
+    private func topRatedEntries(from entries: [TimelineEntry]) -> [TimelineEntry] {
+        entries
             .filter { $0.game.rating != nil }
             .sorted { lhs, rhs in
                 let lRating = lhs.game.rating ?? 0
@@ -155,9 +156,9 @@ struct TimelineView: View {
             .map { $0 }
     }
 
-    private var groupedByMonth: [TimelineMonthSection] {
+    private func groupedByMonth(from entries: [TimelineEntry]) -> [TimelineMonthSection] {
         let calendar = Calendar.current
-        let grouped = Dictionary(grouping: visibleEntries) { item -> Date in
+        let grouped = Dictionary(grouping: visibleEntries(from: entries)) { item -> Date in
             let comps = calendar.dateComponents([.year, .month], from: item.date)
             return calendar.date(from: comps) ?? item.date
         }
@@ -181,19 +182,22 @@ struct TimelineView: View {
 
     var body: some View {
         @Bindable var coordinator = coordinator
+        let years = availableYears
+        let entries = timelineEntries
+        let topRated = topRatedEntries(from: entries)
 
         AdaptiveGameSplit(selectedGameID: $coordinator.selectedGameID, allGames: allGames) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    yearPicker
+                    yearPicker(years: years)
                         .padding(.horizontal, 20)
                         .padding(.top, 4)
                         .padding(.bottom, 12)
 
-                    summaryStrip
+                    summaryStrip(entries: entries)
                         .padding(.horizontal, 20)
 
-                    if timelineEntries.isEmpty {
+                    if entries.isEmpty {
                         ContentUnavailableView(
                             "No Activity Yet",
                             systemImage: "calendar",
@@ -201,13 +205,13 @@ struct TimelineView: View {
                         )
                         .padding(.top, 48)
                     } else {
-                        activityChartSection
+                        activityChartSection(entries: entries, years: years)
 
-                        if selectedMonth == nil && topRatedEntries.count >= 2 {
-                            highlightsSection
+                        if selectedMonth == nil && topRated.count >= 2 {
+                            highlightsSection(entries: topRated)
                         }
 
-                        timelineSection
+                        timelineSection(entries: entries)
                     }
                 }
             }
@@ -216,10 +220,10 @@ struct TimelineView: View {
         }
     }
 
-    private var yearPicker: some View {
+    private func yearPicker(years: [Int]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(availableYears, id: \.self) { year in
+                ForEach(years, id: \.self) { year in
                     yearPill(label: String(year), isActive: selectedYear == year) {
                         withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
                             selectedYear = year
@@ -251,14 +255,14 @@ struct TimelineView: View {
         .buttonStyle(.plain)
     }
 
-    private var summaryStrip: some View {
+    private func summaryStrip(entries: [TimelineEntry]) -> some View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 0) {
                 metricCell(value: "\(finishedCount)", label: "Finished")
-                metricCell(value: "\(playedCount)", label: "Played")
-                metricCell(value: totalHoursText, label: "Hours")
-                metricCell(value: averageRatingText, label: "Avg / 10")
+                metricCell(value: "\(entries.count)", label: "Played")
+                metricCell(value: totalHoursText(for: entries), label: "Hours")
+                metricCell(value: averageRatingText(for: entries), label: "Avg / 10")
             }
             .padding(.vertical, 14)
             Divider()
@@ -278,12 +282,12 @@ struct TimelineView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var activityChartSection: some View {
+    private func activityChartSection(entries: [TimelineEntry], years: [Int]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if selectedYear != nil {
-                monthlyActivityChart
+                monthlyActivityChart(entries: entries)
             } else {
-                yearlyActivityChart
+                yearlyActivityChart(years: years)
             }
             Divider()
         }
@@ -291,8 +295,8 @@ struct TimelineView: View {
         .padding(.top, 16)
     }
 
-    private var monthlyActivityChart: some View {
-        let buckets = monthlyBuckets
+    private func monthlyActivityChart(entries: [TimelineEntry]) -> some View {
+        let buckets = monthlyBuckets(from: entries)
         let maxCount = max(1, buckets.map(\.count).max() ?? 1)
         let activeMonths = buckets.filter { $0.count > 0 }.count
         let symbols = Calendar.current.veryShortMonthSymbols
@@ -376,10 +380,49 @@ struct TimelineView: View {
         return Color.gvTrack
     }
 
-    private var yearlyActivityChart: some View {
-        let buckets = yearlyBuckets
+    private func yearlyActivityChart(years: [Int]) -> some View {
+        let buckets = yearlyBuckets(from: years)
         let maxCount = max(1, buckets.map(\.count).max() ?? 1)
         let useShortLabel = buckets.count > 6
+        let needsHorizontalScroll = buckets.count > 8
+
+        let barsRow = HStack(alignment: .bottom, spacing: 8) {
+            ForEach(buckets) { bucket in
+                let barHeight: CGFloat = bucket.count > 0
+                    ? max(8, 40 * CGFloat(bucket.count) / CGFloat(maxCount))
+                    : 3
+                let label = useShortLabel
+                    ? String(format: "'%02d", bucket.year % 100)
+                    : String(bucket.year)
+
+                Button {
+                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                        selectedYear = bucket.year
+                        selectedMonth = nil
+                    }
+                } label: {
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(
+                                bucket.completedCount > 0
+                                    ? Color.accentColor
+                                    : (bucket.count > 0 ? Color.primary.opacity(0.45) : Color.gvTrack)
+                            )
+                            .frame(width: 14, height: barHeight)
+                            .frame(maxWidth: needsHorizontalScroll ? nil : .infinity, minHeight: 40, alignment: .bottom)
+
+                        Text(label)
+                            .font(.system(size: 10, weight: .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(bucket.count > 0 ? Color.secondary : Color.primary.opacity(0.28))
+                    }
+                    .frame(minWidth: needsHorizontalScroll ? 34 : nil)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(bucket.year), \(bucket.count) \(bucket.count == 1 ? "game" : "games")")
+            }
+        }
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -387,53 +430,26 @@ struct TimelineView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(availableYears.count) \(availableYears.count == 1 ? "year" : "years")")
+                Text("\(years.count) \(years.count == 1 ? "year" : "years")")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .monospacedDigit()
             }
 
-            HStack(alignment: .bottom, spacing: 8) {
-                ForEach(buckets) { bucket in
-                    let barHeight: CGFloat = bucket.count > 0
-                        ? max(8, 40 * CGFloat(bucket.count) / CGFloat(maxCount))
-                        : 3
-                    let label = useShortLabel
-                        ? String(format: "'%02d", bucket.year % 100)
-                        : String(bucket.year)
-
-                    Button {
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            selectedYear = bucket.year
-                            selectedMonth = nil
-                        }
-                    } label: {
-                        VStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(
-                                    bucket.completedCount > 0
-                                        ? Color.accentColor
-                                        : (bucket.count > 0 ? Color.primary.opacity(0.45) : Color.gvTrack)
-                                )
-                                .frame(width: 14, height: barHeight)
-                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .bottom)
-
-                            Text(label)
-                                .font(.system(size: 10, weight: .regular))
-                                .monospacedDigit()
-                                .foregroundStyle(bucket.count > 0 ? Color.secondary : Color.primary.opacity(0.28))
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(bucket.year), \(bucket.count) \(bucket.count == 1 ? "game" : "games")")
+            if needsHorizontalScroll {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    barsRow
                 }
+                .defaultScrollAnchor(.trailing)
+                .padding(.bottom, 14)
+            } else {
+                barsRow
+                    .padding(.bottom, 14)
             }
-            .padding(.bottom, 14)
         }
     }
 
-    private var highlightsSection: some View {
+    private func highlightsSection(entries: [TimelineEntry]) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Top Rated")
@@ -449,7 +465,7 @@ struct TimelineView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(topRatedEntries) { entry in
+                    ForEach(entries) { entry in
                         let isSelected = coordinator.selectedGameID == entry.game.id
                         Button {
                             coordinator.selectedGameID = entry.game.id
@@ -498,8 +514,8 @@ struct TimelineView: View {
         .padding(.top, 16)
     }
 
-    private var timelineSection: some View {
-        let sections = groupedByMonth
+    private func timelineSection(entries: [TimelineEntry]) -> some View {
+        let sections = groupedByMonth(from: entries)
         let lastSectionID = sections.last?.id
         let lastEntryID = sections.last?.entries.last?.id
 

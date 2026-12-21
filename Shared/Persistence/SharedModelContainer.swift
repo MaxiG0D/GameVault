@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 #if canImport(Security) && os(macOS)
 import Security
@@ -8,6 +9,8 @@ import WidgetKit
 #endif
 
 enum SharedModelContainer {
+    private static let logger = Logger(subsystem: "com.maxgariepy.GameVault", category: "Persistence")
+
     static let schema = Schema([
         GameEntry.self,
         PlaySession.self
@@ -69,6 +72,7 @@ enum SharedModelContainer {
         }
 
         let url = storeURL
+        let usingAppGroup = writableAppGroupURL() != nil
         if hasCloudKitEntitlement {
             let cloudConfiguration = ModelConfiguration(
                 schema: schema,
@@ -76,8 +80,10 @@ enum SharedModelContainer {
                 cloudKitDatabase: .private(AppConstants.cloudKitContainerID)
             )
             if let container = try? ModelContainer(for: schema, configurations: [cloudConfiguration]) {
+                logger.info("Initialized SwiftData container (cloudKitEnabled=true, usingAppGroup=\(usingAppGroup), inMemory=false)")
                 return container
             }
+            logger.error("CloudKit ModelContainer initialization failed; falling back to local store (usingAppGroup=\(usingAppGroup))")
         }
 
         let localConfiguration = ModelConfiguration(
@@ -86,8 +92,11 @@ enum SharedModelContainer {
             cloudKitDatabase: .none
         )
         do {
-            return try ModelContainer(for: schema, configurations: [localConfiguration])
+            let container = try ModelContainer(for: schema, configurations: [localConfiguration])
+            logger.info("Initialized SwiftData container (cloudKitEnabled=false, usingAppGroup=\(usingAppGroup), inMemory=false)")
+            return container
         } catch {
+            logger.error("Local ModelContainer initialization failed; falling back to in-memory store: \(error.localizedDescription)")
             let fallbackConfiguration = ModelConfiguration(
                 schema: schema,
                 isStoredInMemoryOnly: true,

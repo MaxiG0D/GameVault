@@ -180,6 +180,90 @@ struct GameTrackImporterTests {
         #expect(csvRecords[0]["review"] == "Fun ride!\nGreat finale.")
     }
 
+    @Test func gameTrackImporterSanitizesSentinelDatesAndUpgradesCoverSizes() throws {
+        let gamesCSV = """
+        uuid,igdb_id,title,summary,developer,publisher,poster_url,release_date,release_year,platforms,owned_platform,status,game_state,completion_state,priority,user_rating,user_rating_value,hours_played,additional_playtime,start_date,finish_date,added_date,notes,review,time_to_beat_story,time_to_beat_extras,time_to_beat_complete,genres
+        U-ENS,1001,Enshrouded,Survival RPG.,Keen Games,Keen Games,https://images.igdb.com/igdb/image/upload/t_cover_big/co123.jpg,4001-01-01T00:00:00.000Z,3000,PC,PC,,5,0,-1,0,0,2.0,0.0,2024-02-01T00:00:00.000Z,2024-02-10T00:00:00.000Z,2024-01-25T00:00:00.000Z,,,20.0,30.0,50.0,⚔️ RPG
+        """
+
+        let preview = try GameTrackImporter.parsePreview(
+            files: ["games.csv": gamesCSV],
+            sourceName: "sentinel_test.zip"
+        )
+        let record = try #require(preview.games.first)
+        #expect(record.releaseDate == nil)
+        #expect(record.releaseYear == nil)
+        #expect(record.coverURLString == "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co123.jpg")
+
+        let container = SharedModelContainer.makeContainer(inMemory: true)
+        let context = container.mainContext
+        _ = try GameTrackImporter.commit(
+            preview: preview,
+            options: GameTrackImportOptions(includeSteamCollection: false, replaceExistingLibrary: true),
+            into: context
+        )
+        let entry = try #require(try context.fetch(FetchDescriptor<GameEntry>()).first)
+        #expect(entry.releaseDate == nil)
+        #expect(entry.releaseYear == nil)
+        #expect(entry.isUnreleased == false)
+    }
+
+    @Test func sampleDataSeederPrunesSampleGamesWithoutTouchingRealLibrary() throws {
+        let container = SharedModelContainer.makeContainer(inMemory: true)
+        let context = container.mainContext
+
+        SampleDataSeeder.seed(in: context)
+        #expect((try context.fetchCount(FetchDescriptor<GameEntry>())) == 12)
+
+        // Add real Elden Ring (with igdbId) and a custom manual game
+        let realEldenRing = GameEntry(
+            igdbId: 119133,
+            title: "Elden Ring",
+            platform: "PC",
+            status: .completed,
+            developer: "FromSoftware",
+            coverURLString: "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co4jni.jpg"
+        )
+        let manualGame = GameEntry(
+            title: "Custom Indie Game",
+            platform: "Switch 2",
+            status: .queued,
+            developer: "Tiny Studio"
+        )
+        context.insert(realEldenRing)
+        context.insert(manualGame)
+        try context.save()
+
+        let prunedCount = SampleDataSeeder.pruneSampleGamesIfRealLibraryPresent(in: context)
+        #expect(prunedCount == 12)
+
+        let remaining = try context.fetch(FetchDescriptor<GameEntry>())
+        #expect(remaining.count == 2)
+        #expect(remaining.contains(where: { $0.igdbId == 119133 && $0.title == "Elden Ring" }))
+        #expect(remaining.contains(where: { $0.title == "Custom Indie Game" }))
+    }
+
+    @Test func realGameTrackExportParsesCleanlyIfPresent() throws {
+        let url = URL(fileURLWithPath: "/Users/maxgariepy/Desktop/GameTrack_Export_2026-12-21_064135.zip")
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+
+        let preview = try GameTrackImporter.parsePreview(from: url)
+        let active = preview.filteredGames(includeSteamCollection: false)
+
+        #expect(active.count == 114)
+        #expect(preview.steamSyncedCollectionCount == 218)
+        #expect(preview.sessionCount(includeSteamCollection: false) == 25)
+        #expect(active.allSatisfy { ($0.releaseYear ?? 0) <= 2100 })
+        #expect(active.allSatisfy { $0.coverURLString?.contains("/t_cover_big_2x/") == true })
+
+        let bigWalk = try #require(active.first { $0.title == "Big Walk" })
+        #expect(bigWalk.status == .playing)
+
+        let enshrouded = try #require(active.first { $0.title == "Enshrouded" })
+        #expect(enshrouded.releaseDate == nil)
+        #expect(enshrouded.releaseYear == nil)
+    }
+
     // MARK: - Minimal ZIP Builder for Tests
 
     private func makeMinimalZip(entries: [(name: String, content: Data, method: UInt16)]) -> Data {

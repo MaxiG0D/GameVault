@@ -24,6 +24,22 @@ struct SettingsView: View {
     @State private var igdbClientSecret = ""
     @State private var showingIGDBCredentials = IGDBCredentialStore.shared.resolveCredentials().source == .missing
     @State private var isTestingIGDB = false
+    @State private var isBackfillingIGDB = false
+    @State private var backfillProgressText: String?
+
+    private var gamesNeedingIGDBBackfill: [GameEntry] {
+        allGames.filter { game in
+            guard game.igdbId != nil else { return false }
+            let missingDev = game.developer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let missingCover = (game.coverURLString ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let missingSummary = game.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let missingGenres = game.genres.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let missingTTB = (game.ttbHastilySeconds ?? 0) <= 0
+                && (game.ttbNormallySeconds ?? 0) <= 0
+                && (game.ttbCompletelySeconds ?? 0) <= 0
+            return missingDev || missingCover || missingSummary || missingGenres || missingTTB
+        }
+    }
 
     var body: some View {
         @Bindable var coordinator = coordinator
@@ -211,7 +227,33 @@ struct SettingsView: View {
                         }
                     }
                 }
-                .disabled(credentialSource == .missing || isTestingIGDB)
+                .disabled(credentialSource == .missing || isTestingIGDB || isBackfillingIGDB)
+
+                Button {
+                    backfillMissingIGDBMetadata()
+                } label: {
+                    HStack {
+                        let count = gamesNeedingIGDBBackfill.count
+                        Text(count > 0 ? "Backfill Missing Metadata (\(count))" : "Backfill Missing Metadata")
+                        Spacer()
+                        if isBackfillingIGDB {
+                            if let backfillProgressText {
+                                Text(backfillProgressText)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                }
+                .disabled(
+                    credentialSource == .missing
+                        || isTestingIGDB
+                        || isBackfillingIGDB
+                        || gamesNeedingIGDBBackfill.isEmpty
+                )
 
                 DisclosureGroup("Twitch Credentials", isExpanded: $showingIGDBCredentials) {
                     TextField("Client ID", text: $igdbClientID)
@@ -410,6 +452,44 @@ struct SettingsView: View {
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    private func backfillMissingIGDBMetadata() {
+        let targets = gamesNeedingIGDBBackfill
+        guard !targets.isEmpty else { return }
+
+        isBackfillingIGDB = true
+        statusBanner = nil
+        backfillProgressText = "Updating 1 of \(targets.count)…"
+
+        Task { @MainActor in
+            defer {
+                isBackfillingIGDB = false
+                backfillProgressText = nil
+            }
+            var updatedCount = 0
+            var coverURLs: [String?] = []
+
+            for (index, game) in targets.enumerated() {
+                guard let igdbId = game.igdbId else { continue }
+                backfillProgressText = "Updating \(index + 1) of \(targets.count)…"
+                do {
+                    let metadata = try await IGDBClient.shared.fetchGame(id: igdbId)
+                    game.applyIGDBMetadata(metadata)
+                    updatedCount += 1
+                    coverURLs.append(game.coverURLString)
+                } catch {
+                    continue
+                }
+            }
+
+            try? modelContext.save()
+            if !coverURLs.isEmpty {
+                CoverImageCache.shared.prefetch(urlStrings: coverURLs)
+            }
+            SharedModelContainer.reloadWidgets()
+            statusBanner = "Updated \(updatedCount) of \(targets.count) games from IGDB."
         }
     }
 

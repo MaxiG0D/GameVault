@@ -223,7 +223,7 @@ struct GameDetailView: View {
 
             optionsMenuButton
                 .foregroundStyle(.secondary)
-                .frame(width: 32, height: 32)
+                .frame(minWidth: 32, minHeight: 32)
                 .contentShape(Rectangle())
 
             Button(action: onClose) {
@@ -603,7 +603,7 @@ struct GameDetailView: View {
                     .lineSpacing(3.5)
                     .lineLimit(isSummaryExpanded ? nil : 4)
 
-                if trimmedSummary.count > 240 {
+                if trimmedSummary.count > 180 || trimmedSummary.contains("\n") {
                     Button(isSummaryExpanded ? "Show Less" : "Show More") {
                         withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
                             isSummaryExpanded.toggle()
