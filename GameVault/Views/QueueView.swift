@@ -126,7 +126,7 @@ struct QueueView: View {
                     #endif
                 }
             }
-            .navigationTitle("Queue")
+            .gvTabTitle("Queue")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {

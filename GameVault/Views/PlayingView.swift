@@ -79,7 +79,7 @@ struct PlayingView: View {
                 .padding(.bottom, 28)
             }
             .background(Color.gvBackground)
-            .navigationTitle("Playing")
+            .gvTabTitle("Playing")
             .toolbar {
                 #if os(iOS)
                 ToolbarItem(placement: .topBarLeading) {

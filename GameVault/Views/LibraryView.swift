@@ -83,31 +83,24 @@ struct LibraryView: View {
                 }
             }
             .background(Color.gvBackground)
-            .navigationTitle("Library")
+            .gvTabTitle("Library")
             .searchable(text: $searchText, prompt: "Search games")
             .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Menu {
-                        Picker("Sort By", selection: $sortOption) {
-                            ForEach(SortOption.allCases) { option in
-                                Text(option.rawValue).tag(option)
-                            }
-                        }
-                        Divider()
-                        Button {
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                layoutMode = layoutMode == .list ? .grid : .list
-                            }
-                        } label: {
-                            Label(
-                                layoutMode == .list ? "Poster Grid" : "List View",
-                                systemImage: layoutMode == .list ? "square.grid.2x2" : "list.bullet"
-                            )
-                        }
+                #if os(iOS)
+                ToolbarItem(placement: .topBarLeading) {
+                    sortAndLayoutMenu
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
                     } label: {
-                        Image(systemName: "line.3.horizontal.decrease")
+                        Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Sort and Layout")
+                    .accessibilityLabel("Add Game")
+                }
+                #else
+                ToolbarItemGroup(placement: .primaryAction) {
+                    sortAndLayoutMenu
 
                     Button {
                         coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
@@ -116,8 +109,33 @@ struct LibraryView: View {
                     }
                     .accessibilityLabel("Add Game")
                 }
+                #endif
             }
         }
+    }
+
+    private var sortAndLayoutMenu: some View {
+        Menu {
+            Picker("Sort By", selection: $sortOption) {
+                ForEach(SortOption.allCases) { option in
+                    Text(option.rawValue).tag(option)
+                }
+            }
+            Divider()
+            Button {
+                withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                    layoutMode = layoutMode == .list ? .grid : .list
+                }
+            } label: {
+                Label(
+                    layoutMode == .list ? "Poster Grid" : "List View",
+                    systemImage: layoutMode == .list ? "square.grid.2x2" : "list.bullet"
+                )
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+        }
+        .accessibilityLabel("Sort and Layout")
     }
 
     private var filterStrip: some View {

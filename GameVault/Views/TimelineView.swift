@@ -152,7 +152,7 @@ struct TimelineView: View {
                 }
             }
             .background(Color.gvBackground)
-            .navigationTitle(selectedYear.map(String.init) ?? "All Time")
+            .gvTabTitle(selectedYear.map(String.init) ?? "All Time")
         }
     }
 
