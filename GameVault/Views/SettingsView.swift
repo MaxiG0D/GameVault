@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var exportContentType: UTType = .json
     @State private var exportFilename = "GameVault_Backup"
     @State private var showingExporter = false
+    @State private var selectedIcon: AppIconChoice = AppIconChoice.current()
 
     var body: some View {
         @Bindable var coordinator = coordinator
@@ -73,6 +74,46 @@ struct SettingsView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                }
+            }
+
+            Section("App Icon") {
+                ForEach(AppIconChoice.allCases) { choice in
+                    Button {
+                        selectIcon(choice)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(choice.previewAssetName)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(Color.gvBorder, lineWidth: 0.5)
+                                )
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(choice.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text(choice.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            if selectedIcon == choice {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selectedIcon == choice ? .isSelected : [])
                 }
             }
 
@@ -185,6 +226,19 @@ struct SettingsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    private func selectIcon(_ choice: AppIconChoice) {
+        let previous = selectedIcon
+        selectedIcon = choice
+        Task { @MainActor in
+            do {
+                try await choice.apply()
+            } catch {
+                selectedIcon = previous
+                errorMessage = "Could not change app icon: \(error.localizedDescription)"
+            }
         }
     }
 

@@ -49,6 +49,7 @@
 		A7FD58E18541EB2E8CD291F0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B5850245434254B5F09C66 /* SettingsView.swift */; };
 		B1B4AE45D09C07978952A3A8 /* GameVaultWidgets-iOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B20EC7E5A8A7075B2F894764 /* GameVaultWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981EA4190F18BA617FFC5BED /* GameVaultWidgetsBundle.swift */; };
+		B877EB1217B0A61AF6A11D8D /* AppIconChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BBE8AD12098AE085DBA9F5 /* AppIconChoice.swift */; };
 		BB471D67B67DB4BEB7BFA379 /* CoverPosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE2FB10FE92968CD28A60AE /* CoverPosterView.swift */; };
 		BE782FCA3BB53EFC67264B88 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20F625E062F402FF37ED0F2 /* AppCoordinator.swift */; };
 		C64A99C986693DB58C99ECDB /* ZipArchiveReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */; };
@@ -152,6 +153,7 @@
 		C139A2FC9044D92056BA383C /* GameEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEntryTests.swift; sourceTree = "<group>"; };
 		C2B8BD4367BA218316AE0421 /* LibraryExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryExporter.swift; sourceTree = "<group>"; };
 		C47EEB1EAE5D363D44E9C35C /* CSVParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CSVParser.swift; sourceTree = "<group>"; };
+		C7BBE8AD12098AE085DBA9F5 /* AppIconChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconChoice.swift; sourceTree = "<group>"; };
 		CF4A1F9D11B546398BDBB506 /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
 		D2A36BB89F012B670370CB36 /* GameVaultWidgets-macOS.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "GameVaultWidgets-macOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D70DE57DA36651BC213091B8 /* GameVault-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "GameVault-iOS.entitlements"; sourceTree = "<group>"; };
@@ -238,6 +240,7 @@
 			isa = PBXGroup;
 			children = (
 				F20F625E062F402FF37ED0F2 /* AppCoordinator.swift */,
+				C7BBE8AD12098AE085DBA9F5 /* AppIconChoice.swift */,
 				F55C50E61476C828CEA6D5BF /* GameVaultApp.swift */,
 			);
 			path = App;
@@ -508,6 +511,7 @@
 				1B0823D782C9B52981724BBE /* AddGameSheet.swift in Sources */,
 				486674BF4125AEB546BDAC60 /* AppConstants.swift in Sources */,
 				BE782FCA3BB53EFC67264B88 /* AppCoordinator.swift in Sources */,
+				B877EB1217B0A61AF6A11D8D /* AppIconChoice.swift in Sources */,
 				8A3D1E566808D9EE16275BCD /* CSVParser.swift in Sources */,
 				EFA04FFB18DA070B1B5C9E72 /* CoverImageCache.swift in Sources */,
 				BB471D67B67DB4BEB7BFA379 /* CoverPosterView.swift in Sources */,
@@ -578,6 +582,7 @@
 		0007AEFCDBDC9473C3B06453 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-ArchiveBox AppIcon-ProgressDock";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "GameVault/Resources/GameVault-iOS.entitlements";
@@ -634,6 +639,7 @@
 		3735240CF49AEC4F9400A87D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-ArchiveBox AppIcon-ProgressDock";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "GameVault/Resources/GameVault-iOS.entitlements";

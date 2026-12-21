@@ -20,6 +20,9 @@ struct GameVaultApp: App {
                 .preferredColorScheme(coordinator.appAppearance.colorScheme)
                 .modelContainer(container)
                 .tint(.accentColor)
+                .task {
+                    await AppIconChoice.restore()
+                }
         }
         #if os(macOS)
         .defaultSize(width: 1080, height: 700)
