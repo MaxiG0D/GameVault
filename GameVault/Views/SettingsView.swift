@@ -1,3 +1,4 @@
+import CloudKit
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -26,6 +27,7 @@ struct SettingsView: View {
     @State private var isTestingIGDB = false
     @State private var isBackfillingIGDB = false
     @State private var backfillProgressText: String?
+    @State private var iCloudStatusText = "Checking…"
 
     private var gamesNeedingIGDBBackfill: [GameEntry] {
         allGames.filter { game in
@@ -290,6 +292,11 @@ struct SettingsView: View {
 
             Section("About") {
                 LabeledContent("Version", value: "0.1.0")
+                LabeledContent("iCloud Sync") {
+                    Text("\(iCloudStatusText) · \(SharedModelContainer.cloudKitEnvironmentLabel)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 LabeledContent("Sync Container") {
                     Text(AppConstants.cloudKitContainerID)
                         .font(.caption)
@@ -302,6 +309,9 @@ struct SettingsView: View {
         .onAppear {
             credentialSource = IGDBCredentialStore.shared.resolveCredentials().source
             igdbClientID = IGDBCredentialStore.shared.customClientID()
+        }
+        .task {
+            await checkICloudStatus()
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -519,6 +529,26 @@ struct SettingsView: View {
         statusBanner = "Removed custom IGDB credentials."
         Task {
             await IGDBClient.shared.invalidateCachedToken()
+        }
+    }
+
+    private func checkICloudStatus() async {
+        do {
+            let status = try await CKContainer(identifier: AppConstants.cloudKitContainerID).accountStatus()
+            switch status {
+            case .available:
+                iCloudStatusText = "Signed In"
+            case .noAccount:
+                iCloudStatusText = "Not Signed In"
+            case .restricted:
+                iCloudStatusText = "Restricted"
+            case .temporarilyUnavailable:
+                iCloudStatusText = "Temporarily Unavailable"
+            default:
+                iCloudStatusText = "Unavailable"
+            }
+        } catch {
+            iCloudStatusText = "Unavailable"
         }
     }
 }

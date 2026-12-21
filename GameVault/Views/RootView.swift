@@ -63,6 +63,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: Self.remoteChangeNotification)) { _ in
             let pruned = SampleDataSeeder.pruneSampleGamesIfRealLibraryPresent(in: modelContext)
             prefetchWidgetCovers()
+            SharedModelContainer.reloadWidgets()
             let currentCount = (try? modelContext.fetchCount(FetchDescriptor<GameEntry>())) ?? allGames.count
             Self.syncLogger.info("CloudKit remote change processed: totalGames=\(currentCount) prunedSamples=\(pruned)")
         }

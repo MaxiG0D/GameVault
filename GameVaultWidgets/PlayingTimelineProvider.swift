@@ -19,6 +19,8 @@ struct PlayingWidgetEntry: TimelineEntry {
     let upNextTitle: String?
     let upNextTTBSeconds: Int?
     let upNextCoverURL: String?
+    let darkTheme: DarkTheme
+    let appAppearance: AppAppearance
 
     static let empty = PlayingWidgetEntry(
         date: .now,
@@ -26,7 +28,9 @@ struct PlayingWidgetEntry: TimelineEntry {
         totalActiveSeconds: 0,
         upNextTitle: nil,
         upNextTTBSeconds: nil,
-        upNextCoverURL: nil
+        upNextCoverURL: nil,
+        darkTheme: .charcoal,
+        appAppearance: .system
     )
 
     static let placeholder = PlayingWidgetEntry(
@@ -63,7 +67,9 @@ struct PlayingWidgetEntry: TimelineEntry {
         totalActiveSeconds: Int(79.5 * 3600),
         upNextTitle: "Hollow Knight: Silksong",
         upNextTTBSeconds: 28 * 3600,
-        upNextCoverURL: nil
+        upNextCoverURL: nil,
+        darkTheme: .charcoal,
+        appAppearance: .system
     )
 }
 
@@ -87,7 +93,7 @@ struct PlayingTimelineProvider: TimelineProvider {
     }
 
     private func loadEntry() -> PlayingWidgetEntry {
-        let container = SharedModelContainer.makeContainer()
+        let container = SharedModelContainer.makeContainer(enableCloudKit: false)
         let context = ModelContext(container)
         let descriptor = FetchDescriptor<GameEntry>()
         let allGames = (try? context.fetch(descriptor)) ?? []
@@ -123,7 +129,9 @@ struct PlayingTimelineProvider: TimelineProvider {
             totalActiveSeconds: totalActiveSeconds,
             upNextTitle: upNext?.title,
             upNextTTBSeconds: upNext?.isUnreleased == true ? nil : upNext?.effectiveTTBSeconds,
-            upNextCoverURL: upNext?.coverURLString
+            upNextCoverURL: upNext?.coverURLString,
+            darkTheme: DarkTheme.saved(),
+            appAppearance: AppAppearance.saved()
         )
     }
 }

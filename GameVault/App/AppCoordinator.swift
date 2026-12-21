@@ -60,6 +60,7 @@ final class AppCoordinator {
         didSet {
             guard appAppearance != oldValue else { return }
             appAppearance.save()
+            SharedModelContainer.reloadWidgets()
         }
     }
 

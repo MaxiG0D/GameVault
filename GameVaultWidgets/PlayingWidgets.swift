@@ -7,8 +7,9 @@ struct PlayingHeroWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PlayingTimelineProvider()) { entry in
             PlayingHeroWidgetView(entry: entry)
+                .preferredColorScheme(entry.appAppearance.widgetColorScheme)
                 .containerBackground(for: .widget) {
-                    WidgetThemeBackground(darkTheme: DarkTheme.saved())
+                    WidgetThemeBackground(darkTheme: entry.darkTheme, appAppearance: entry.appAppearance)
                 }
         }
         .configurationDisplayName("Playing")
@@ -23,8 +24,9 @@ struct PlayingStackWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PlayingTimelineProvider()) { entry in
             PlayingStackWidgetView(entry: entry)
+                .preferredColorScheme(entry.appAppearance.widgetColorScheme)
                 .containerBackground(for: .widget) {
-                    WidgetThemeBackground(darkTheme: DarkTheme.saved())
+                    WidgetThemeBackground(darkTheme: entry.darkTheme, appAppearance: entry.appAppearance)
                 }
         }
         .configurationDisplayName("Playing Shelf")
@@ -303,38 +305,47 @@ private struct WidgetPosterView: View {
 
     var body: some View {
         let cached = CoverImageCache.shared.cachedImage(for: urlString)
-        ZStack {
-            Color.primary.opacity(0.06)
-            if let cached {
-                #if canImport(UIKit)
-                Image(uiImage: cached)
-                    .resizable()
-                    .scaledToFill()
-                #else
-                Image(nsImage: cached)
-                    .resizable()
-                    .scaledToFill()
-                #endif
-            } else {
-                Image(systemName: "gamecontroller")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        Color.primary.opacity(0.06)
+            .overlay {
+                if let cached {
+                    #if canImport(UIKit)
+                    Image(uiImage: cached)
+                        .resizable()
+                        .scaledToFill()
+                    #else
+                    Image(nsImage: cached)
+                        .resizable()
+                        .scaledToFill()
+                    #endif
+                } else {
+                    Image(systemName: "gamecontroller")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
-        )
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+            )
     }
 }
 
 private struct WidgetThemeBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     let darkTheme: DarkTheme
+    let appAppearance: AppAppearance
+
+    private var effectiveIsDark: Bool {
+        switch appAppearance {
+        case .dark: true
+        case .light: false
+        case .system: colorScheme == .dark
+        }
+    }
 
     var body: some View {
-        if colorScheme == .dark {
+        if effectiveIsDark {
             let rgb = darkTheme.darkBackgroundRGB
             Color(red: rgb.r, green: rgb.g, blue: rgb.b)
         } else {
@@ -362,5 +373,15 @@ private struct WidgetProgressBar: View {
             }
         }
         .frame(height: 2.5)
+    }
+}
+
+private extension AppAppearance {
+    var widgetColorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
     }
 }

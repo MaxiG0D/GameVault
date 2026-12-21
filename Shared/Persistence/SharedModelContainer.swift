@@ -42,6 +42,23 @@ enum SharedModelContainer {
         #endif
     }
 
+    static var cloudKitEnvironmentLabel: String {
+        #if os(macOS)
+        guard hasCloudKitEntitlement else { return "Local Only" }
+        if let task = SecTaskCreateFromSelf(nil),
+           let value = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-container-environment" as CFString, nil),
+           let env = value as? String,
+           !env.isEmpty {
+            return env
+        }
+        return "Development"
+        #elseif targetEnvironment(simulator)
+        return "Simulator (Local)"
+        #else
+        return "Development"
+        #endif
+    }
+
     static func writableAppGroupURL() -> URL? {
         guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppConstants.appGroupID) else {
             return nil
@@ -57,7 +74,7 @@ enum SharedModelContainer {
         }
     }
 
-    static func makeContainer(inMemory: Bool = false) -> ModelContainer {
+    static func makeContainer(inMemory: Bool = false, enableCloudKit: Bool = true) -> ModelContainer {
         if inMemory {
             let configuration = ModelConfiguration(
                 schema: schema,
@@ -73,7 +90,7 @@ enum SharedModelContainer {
 
         let url = storeURL
         let usingAppGroup = writableAppGroupURL() != nil
-        if hasCloudKitEntitlement {
+        if enableCloudKit && hasCloudKitEntitlement {
             let cloudConfiguration = ModelConfiguration(
                 schema: schema,
                 url: url,
