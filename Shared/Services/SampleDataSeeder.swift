@@ -3,11 +3,43 @@ import SwiftData
 
 @MainActor
 enum SampleDataSeeder {
+    private static let legacyUnfinishedSampleReviews: Set<String> = [
+        "Sharp turn-based combat with the Archetype system and almost zero filler pacing. Art direction and sound design are Atlus at their best.",
+        "Loved the Archetype job system and brisk pacing — almost zero filler. Atlus art direction and soundtrack at their peak.",
+        "Even deeper build variety than the original. Every run feels distinct and effortless to pick up for 30 minutes.",
+        "Once the parry rhythm clicks, nothing else feels this crisp.",
+        "Paused halfway through Tartarus — coming back after Metaphor.",
+        "Too many loading screens and menus; never clicked."
+    ]
+
     static func seedIfNeeded(in context: ModelContext) {
         let descriptor = FetchDescriptor<GameEntry>()
         let count = (try? context.fetchCount(descriptor)) ?? 0
-        guard count == 0 else { return }
-        seed(in: context)
+        if count == 0 {
+            seed(in: context)
+        } else {
+            cleanupLegacySampleReviews(in: context)
+        }
+    }
+
+    private static func cleanupLegacySampleReviews(in context: ModelContext) {
+        let descriptor = FetchDescriptor<GameEntry>()
+        guard let games = try? context.fetch(descriptor) else { return }
+        var didChange = false
+        for game in games where game.status != .completed {
+            let trimmed = game.reviewText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if legacyUnfinishedSampleReviews.contains(trimmed) {
+                game.rating = nil
+                game.reviewText = ""
+                game.reviewUpdatedAt = nil
+                game.updatedAt = .now
+                didChange = true
+            }
+        }
+        if didChange {
+            try? context.save()
+            SharedModelContainer.reloadWidgets()
+        }
     }
 
     static func seed(in context: ModelContext) {
@@ -227,9 +259,6 @@ enum SampleDataSeeder {
             ttbNormallySeconds: 65 * 3600,
             ttbCompletelySeconds: 100 * 3600,
             manualPlaytimeAdjustmentSeconds: 31 * 3600,
-            rating: 8,
-            reviewText: "Paused halfway through Tartarus — coming back after Metaphor.",
-            reviewUpdatedAt: date(year: currentYear - 1, month: 11, day: 12),
             startedAt: date(year: currentYear - 1, month: 10, day: 3),
             lastPlayedAt: date(year: currentYear - 1, month: 11, day: 12),
             addedAt: date(year: currentYear - 1, month: 10, day: 1),
@@ -247,9 +276,6 @@ enum SampleDataSeeder {
             ttbNormallySeconds: 38 * 3600,
             ttbCompletelySeconds: 115 * 3600,
             manualPlaytimeAdjustmentSeconds: 14 * 3600,
-            rating: 5,
-            reviewText: "Too many loading screens and menus; never clicked.",
-            reviewUpdatedAt: date(year: currentYear - 1, month: 4, day: 8),
             startedAt: date(year: currentYear - 1, month: 3, day: 10),
             finishedAt: date(year: currentYear - 1, month: 4, day: 8),
             lastPlayedAt: date(year: currentYear - 1, month: 4, day: 8),
