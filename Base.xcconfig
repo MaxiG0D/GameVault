@@ -1,0 +1,5 @@
+// Default empty values keep builds working even when gitignored Secrets.xcconfig is absent.
+IGDB_CLIENT_ID =
+IGDB_CLIENT_SECRET =
+
+#include? "Secrets.xcconfig"

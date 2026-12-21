@@ -19,6 +19,11 @@ struct SettingsView: View {
     @State private var exportFilename = "GameVault_Backup"
     @State private var showingExporter = false
     @State private var selectedIcon: AppIconChoice = AppIconChoice.current()
+    @State private var credentialSource: IGDBCredentialSource = IGDBCredentialStore.shared.resolveCredentials().source
+    @State private var igdbClientID = IGDBCredentialStore.shared.customClientID()
+    @State private var igdbClientSecret = ""
+    @State private var showingIGDBCredentials = IGDBCredentialStore.shared.resolveCredentials().source == .missing
+    @State private var isTestingIGDB = false
 
     var body: some View {
         @Bindable var coordinator = coordinator
@@ -188,8 +193,57 @@ struct SettingsView: View {
                 .disabled(allGames.isEmpty)
             }
 
-            Section("Coming Next") {
-                LabeledContent("IGDB Search & Time to Beat", value: "Phase 2")
+            Section("IGDB Database") {
+                LabeledContent("Status") {
+                    Text(credentialSource.displayLabel)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    testIGDBConnection()
+                } label: {
+                    HStack {
+                        Text("Test Connection")
+                        if isTestingIGDB {
+                            Spacer()
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                }
+                .disabled(credentialSource == .missing || isTestingIGDB)
+
+                DisclosureGroup("Twitch Credentials", isExpanded: $showingIGDBCredentials) {
+                    TextField("Client ID", text: $igdbClientID)
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        #endif
+
+                    SecureField("Client Secret", text: $igdbClientSecret)
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        #endif
+
+                    Button("Save Credentials") {
+                        saveIGDBCredentials()
+                    }
+                    .disabled(
+                        igdbClientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || igdbClientSecret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    )
+
+                    if credentialSource == .customOverride {
+                        Button("Remove Custom Credentials", role: .destructive) {
+                            removeIGDBCredentials()
+                        }
+                    }
+
+                    Text("Credentials can also be supplied at build time via gitignored Secrets.xcconfig.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("About") {
@@ -203,6 +257,10 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
+        .onAppear {
+            credentialSource = IGDBCredentialStore.shared.resolveCredentials().source
+            igdbClientID = IGDBCredentialStore.shared.customClientID()
+        }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -338,6 +396,50 @@ struct SettingsView: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: .now)
+    }
+
+    private func testIGDBConnection() {
+        isTestingIGDB = true
+        statusBanner = nil
+
+        Task { @MainActor in
+            defer { isTestingIGDB = false }
+            do {
+                try await IGDBClient.shared.verifyConnection()
+                statusBanner = "Connected to IGDB."
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func saveIGDBCredentials() {
+        do {
+            try IGDBCredentialStore.shared.saveCustomCredentials(
+                clientID: igdbClientID,
+                clientSecret: igdbClientSecret
+            )
+            igdbClientSecret = ""
+            credentialSource = IGDBCredentialStore.shared.resolveCredentials().source
+            showingIGDBCredentials = false
+            statusBanner = "Saved IGDB credentials."
+            Task {
+                await IGDBClient.shared.invalidateCachedToken()
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func removeIGDBCredentials() {
+        IGDBCredentialStore.shared.clearCustomCredentials()
+        igdbClientID = ""
+        igdbClientSecret = ""
+        credentialSource = IGDBCredentialStore.shared.resolveCredentials().source
+        statusBanner = "Removed custom IGDB credentials."
+        Task {
+            await IGDBClient.shared.invalidateCachedToken()
+        }
     }
 }
 

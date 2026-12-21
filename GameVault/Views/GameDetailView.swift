@@ -6,6 +6,9 @@ struct GameDetailView: View {
     var isExpandedLayout: Bool = false
     var presentsOwnSheets: Bool = false
     var onDeleteDismiss: (() -> Void)? = nil
+    var onCloseInspector: (() -> Void)? = nil
+    var onInspectorDragChanged: ((CGFloat) -> Void)? = nil
+    var onInspectorDragEnded: ((CGFloat, CGFloat) -> Void)? = nil
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,6 +21,11 @@ struct GameDetailView: View {
     @State private var showingDeleteConfirm = false
     @State private var showingCustomTTB = false
     @State private var customTTBHoursText = ""
+    @State private var isRefreshingIGDB = false
+    @State private var showingIGDBMatchPicker = false
+    @State private var igdbFeedbackMessage: String?
+    @State private var igdbErrorMessage: String?
+    @State private var refreshTask: Task<Void, Never>?
     @State private var showingLocalLogSession = false
     @State private var showingLocalEditGame = false
 
@@ -45,76 +53,112 @@ struct GameDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                headerBlock
-                    .padding(.bottom, isExpandedLayout ? 22 : 18)
+        VStack(spacing: 0) {
+            if let onCloseInspector {
+                inspectorHeaderBar(onClose: onCloseInspector)
+                Divider()
+            }
 
-                metricsBar
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Color.clear
+                            .frame(height: 0)
+                            .id("detailTop")
 
-                actionStrip
-                    .padding(.bottom, 16)
+                        if let igdbFeedbackMessage {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(igdbFeedbackMessage)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color.gvSecondaryBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .padding(.bottom, 12)
+                            .transition(.opacity)
+                        }
 
-                if showsRatingAndReview {
-                    ratingSection
+                        headerBlock
+                            .padding(.bottom, isExpandedLayout ? 22 : 18)
 
-                    myReviewSection
-                        .padding(.top, 18)
+                        metricsBar
 
-                    Divider()
-                        .padding(.vertical, 16)
+                        actionStrip
+                            .padding(.bottom, 16)
+
+                        if showsRatingAndReview {
+                            ratingSection
+
+                            myReviewSection
+                                .padding(.top, 18)
+
+                            Divider()
+                                .padding(.vertical, 16)
+                        }
+
+                        sessionsSection
+
+                        if hasAboutContent {
+                            Divider()
+                                .padding(.vertical, 16)
+
+                            aboutGameSection
+                        }
+                    }
+                    .padding(.horizontal, isExpandedLayout ? 24 : 20)
+                    .padding(.top, isExpandedLayout ? 14 : 12)
+                    .padding(.bottom, 36)
+                    .frame(maxWidth: isExpandedLayout ? 700 : 640, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                sessionsSection
-
-                if hasAboutContent {
-                    Divider()
-                        .padding(.vertical, 16)
-
-                    aboutGameSection
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: game.id) { _, _ in
+                    isSummaryExpanded = false
+                    isReviewFocused = false
+                    isReviewUnlocked = false
+                    refreshTask?.cancel()
+                    refreshTask = nil
+                    isRefreshingIGDB = false
+                    igdbFeedbackMessage = nil
+                    scrollProxy.scrollTo("detailTop", anchor: .top)
                 }
             }
-            .padding(.horizontal, isExpandedLayout ? 24 : 20)
-            .padding(.top, isExpandedLayout ? 14 : 10)
-            .padding(.bottom, 36)
-            .frame(maxWidth: isExpandedLayout ? 700 : 640, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onChange(of: game.id) { _, _ in
-            isSummaryExpanded = false
-            isReviewFocused = false
-            isReviewUnlocked = false
         }
         .background(Color.gvBackground)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Edit Details", systemImage: "pencil") {
-                        openEditDetails()
-                    }
-                    Button("Log Session…", systemImage: "clock") {
-                        openLogSession()
-                    }
-                    if !showsRatingAndReview {
-                        Button("Rate & Review", systemImage: "star") {
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                isReviewUnlocked = true
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("Delete Game", systemImage: "trash", role: .destructive) {
-                        showingDeleteConfirm = true
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
+            if onCloseInspector == nil {
+                ToolbarItem(placement: .primaryAction) {
+                    optionsMenuButton
                 }
-                .accessibilityLabel("Game Options")
             }
+        }
+        .sheet(isPresented: $showingIGDBMatchPicker) {
+            IGDBMatchPickerSheet(
+                initialQuery: game.title,
+                currentIGDBId: game.igdbId
+            ) { metadata in
+                applyIGDBRefresh(metadata, banner: "Matched and updated from IGDB")
+            }
+            .gvThemeEnvironment(appearance: coordinator.appAppearance, darkTheme: coordinator.darkTheme)
+        }
+        .alert(
+            "IGDB Update Failed",
+            isPresented: Binding(
+                get: { igdbErrorMessage != nil },
+                set: { if !$0 { igdbErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(igdbErrorMessage ?? "")
         }
         .confirmationDialog(
             "Delete \(game.title)?",
@@ -166,6 +210,81 @@ struct GameDetailView: View {
             EditGameSheet(game: game)
                 .environment(\.gvDarkTheme, coordinator.darkTheme)
                 .preferredColorScheme(coordinator.appAppearance.colorScheme)
+        }
+    }
+
+    private func inspectorHeaderBar(onClose: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Text("Details")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            optionsMenuButton
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .background(Color.gvSecondaryBackground, in: Circle())
+            }
+            .buttonStyle(TactileButtonStyle(pressedScale: 0.92))
+            .accessibilityLabel("Close Details")
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .background(Color.gvBackground)
+        .gesture(
+            DragGesture(minimumDistance: 12)
+                .onChanged { value in
+                    if abs(value.translation.width) > abs(value.translation.height) {
+                        onInspectorDragChanged?(value.translation.width)
+                    }
+                }
+                .onEnded { value in
+                    onInspectorDragEnded?(value.translation.width, value.predictedEndTranslation.width)
+                }
+        )
+    }
+
+    private var optionsMenuButton: some View {
+        HStack(spacing: 8) {
+            if isRefreshingIGDB {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Menu {
+                Button("Edit Details", systemImage: "pencil") {
+                    openEditDetails()
+                }
+                Button("Log Session…", systemImage: "clock") {
+                    openLogSession()
+                }
+                Button("Refresh Metadata from IGDB", systemImage: "arrow.clockwise") {
+                    triggerIGDBRefresh()
+                }
+                .disabled(isRefreshingIGDB)
+                if !showsRatingAndReview {
+                    Button("Rate & Review", systemImage: "star") {
+                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            isReviewUnlocked = true
+                        }
+                    }
+                }
+                Divider()
+                Button("Delete Game", systemImage: "trash", role: .destructive) {
+                    showingDeleteConfirm = true
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("Game Options")
         }
     }
 
@@ -276,7 +395,15 @@ struct GameDetailView: View {
                                 }
                                 SharedModelContainer.reloadWidgets()
                             } label: {
-                                Text("\(mode.displayName) · \(DurationFormatter.hoursCompact(seconds: secs))")
+                                let isActive = game.ttbCustomSeconds == nil && game.preferredTTBMode == mode
+                                if isActive {
+                                    Label(
+                                        "\(mode.displayName) · \(DurationFormatter.hoursCompact(seconds: secs))",
+                                        systemImage: "checkmark"
+                                    )
+                                } else {
+                                    Text("\(mode.displayName) · \(DurationFormatter.hoursCompact(seconds: secs))")
+                                }
                             }
                         }
                     }
@@ -552,5 +679,60 @@ struct GameDetailView: View {
         let dateStr = DurationFormatter.shortDay(from: session.date)
         let note = session.note.trimmingCharacters(in: .whitespacesAndNewlines)
         return note.isEmpty ? dateStr : "\(dateStr) · \(note)"
+    }
+
+    private func triggerIGDBRefresh() {
+        guard let igdbId = game.igdbId else {
+            showingIGDBMatchPicker = true
+            return
+        }
+
+        let targetGameID = game.id
+        refreshTask?.cancel()
+        isRefreshingIGDB = true
+        igdbFeedbackMessage = nil
+
+        refreshTask = Task { @MainActor in
+            defer {
+                if game.id == targetGameID {
+                    isRefreshingIGDB = false
+                }
+            }
+            do {
+                let metadata = try await IGDBClient.shared.fetchGame(id: igdbId)
+                guard !Task.isCancelled, game.id == targetGameID else { return }
+                applyIGDBRefresh(metadata, banner: "Metadata updated from IGDB")
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, game.id == targetGameID else { return }
+                if let urlError = error as? URLError, urlError.code == .cancelled {
+                    return
+                }
+                igdbErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func applyIGDBRefresh(_ metadata: IGDBGameMetadata, banner: String) {
+        withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
+            game.applyIGDBMetadata(metadata)
+            try? modelContext.save()
+            igdbFeedbackMessage = banner
+        }
+        if let coverURL = game.coverURLString {
+            CoverImageCache.shared.prefetch(urlStrings: [coverURL])
+        }
+        SharedModelContainer.reloadWidgets()
+
+        let expectedBanner = banner
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.5))
+            if igdbFeedbackMessage == expectedBanner {
+                withAnimation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion)) {
+                    igdbFeedbackMessage = nil
+                }
+            }
+        }
     }
 }

@@ -113,6 +113,12 @@ extension Image {
 }
 
 extension View {
+    func gvThemeEnvironment(appearance: AppAppearance, darkTheme: DarkTheme) -> some View {
+        self
+            .environment(\.gvDarkTheme, darkTheme)
+            .preferredColorScheme(appearance.colorScheme)
+    }
+
     func gvTabTitle(_ title: String) -> some View {
         self
             .navigationTitle(title)
