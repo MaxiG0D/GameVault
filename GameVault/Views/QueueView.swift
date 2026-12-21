@@ -5,10 +5,33 @@ import UIKit
 #endif
 
 struct QueueView: View {
+    enum QueueLayoutMode: String, CaseIterable {
+        case grid
+        case list
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
+
+    @State private var selectedGameID: UUID?
+    @State private var preferredLayoutMode: QueueLayoutMode? = nil
+    @State private var dropTargetGameID: UUID? = nil
+    @Namespace private var detailNamespace
+
+    private var isExpandedCanvas: Bool {
+        #if os(macOS)
+        true
+        #else
+        horizontalSizeClass == .regular
+        #endif
+    }
+
+    private var activeLayoutMode: QueueLayoutMode {
+        preferredLayoutMode ?? (isExpandedCanvas ? .grid : .list)
+    }
 
     private var queuedGames: [GameEntry] {
         allGames
@@ -33,16 +56,19 @@ struct QueueView: View {
                 subtitle: rowSubtitle(for: game),
                 rightLabel: rowRightLabel(for: game),
                 coverURLString: game.coverURLString,
-                isSelected: coordinator.selectedGameID == game.id,
+                isSelected: isInspected(game.id),
                 showsReorderControl: showsReorder
             )
         }
     }
 
     var body: some View {
-        @Bindable var coordinator = coordinator
-
-        AdaptiveGameSplit(selectedGameID: $coordinator.selectedGameID, allGames: allGames) {
+        AdaptiveCanvasBrowser(
+            selectedGameID: $selectedGameID,
+            allGames: allGames,
+            zoomNamespace: detailNamespace,
+            usesZoomTransition: activeLayoutMode == .grid
+        ) {
             Group {
                 if queuedGames.isEmpty {
                     ContentUnavailableView {
@@ -57,13 +83,16 @@ struct QueueView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.gvBackground)
+                } else if activeLayoutMode == .grid {
+                    queueGridContent
+                        .background(Color.gvBackground)
                 } else {
                     #if os(iOS)
                     QueueCollectionView(
                         rows: queueRowSnapshots,
                         summaryText: summaryText,
                         darkTheme: coordinator.darkTheme,
-                        onSelect: { id in coordinator.selectedGameID = id },
+                        onSelect: selectGame,
                         onReorder: reorderGames(to:),
                         onStartPlaying: startPlaying(id:),
                         onMoveToTop: moveToTop(id:),
@@ -83,7 +112,7 @@ struct QueueView: View {
                                     .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 16))
                                     .contentShape(Rectangle())
                                     .onTapGesture {
-                                        coordinator.selectedGameID = row.id
+                                        selectGame(row.id)
                                     }
                                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                         Button {
@@ -129,7 +158,14 @@ struct QueueView: View {
             }
             .gvTabTitle("Queue")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                #if os(iOS)
+                ToolbarItem(placement: .topBarLeading) {
+                    layoutToggleButton
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if isExpandedCanvas {
+                        DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+                    }
                     Button {
                         coordinator.openAddGame(defaultStatus: .queued)
                     } label: {
@@ -137,6 +173,174 @@ struct QueueView: View {
                     }
                     .accessibilityLabel("Add to Queue")
                 }
+                #else
+                ToolbarItemGroup(placement: .primaryAction) {
+                    layoutToggleButton
+
+                    DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+
+                    Button {
+                        coordinator.openAddGame(defaultStatus: .queued)
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add to Queue")
+                }
+                #endif
+            }
+        }
+    }
+
+    private func selectGame(_ id: UUID) {
+        if isExpandedCanvas && coordinator.detailPresentationStyle == .inspector {
+            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                selectedGameID = (selectedGameID == id) ? nil : id
+            }
+        } else {
+            selectedGameID = id
+        }
+    }
+
+    private func isInspected(_ id: UUID) -> Bool {
+        isExpandedCanvas
+            && coordinator.detailPresentationStyle == .inspector
+            && selectedGameID == id
+    }
+
+    private var layoutToggleButton: some View {
+        Button {
+            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                preferredLayoutMode = activeLayoutMode == .grid ? .list : .grid
+            }
+        } label: {
+            Image(systemName: activeLayoutMode == .grid ? "list.bullet" : "square.grid.2x2")
+        }
+        .accessibilityLabel(activeLayoutMode == .grid ? "Switch to List View" : "Switch to Poster Grid")
+    }
+
+    private var queueGridContent: some View {
+        let minWidth: CGFloat = isExpandedCanvas ? 140 : 106
+        let maxWidth: CGFloat = isExpandedCanvas ? 185 : 140
+        let colSpacing: CGFloat = isExpandedCanvas ? 16 : 12
+        let rowSpacing: CGFloat = isExpandedCanvas ? 20 : 16
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(summaryText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Spacer()
+                    if queuedGames.count > 1 {
+                        Text("Drag to reorder")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .padding(.horizontal, isExpandedCanvas ? 24 : 16)
+                .padding(.top, 8)
+
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: colSpacing, alignment: .top)],
+                    spacing: rowSpacing
+                ) {
+                    ForEach(Array(queuedGames.enumerated()), id: \.element.id) { index, game in
+                        queueGridCard(game: game, index: index, rank: index + 1)
+                    }
+                }
+                .padding(.horizontal, isExpandedCanvas ? 24 : 16)
+                .padding(.bottom, 24)
+            }
+        }
+    }
+
+    private func queueGridCard(game: GameEntry, index: Int, rank: Int) -> some View {
+        let inspected = isInspected(game.id)
+        let isTargeted = dropTargetGameID == game.id
+
+        return Button {
+            selectGame(game.id)
+        } label: {
+            VStack(alignment: .leading, spacing: isExpandedCanvas ? 7 : 6) {
+                CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 10)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(
+                                (isTargeted || inspected) ? Color.accentColor : Color.clear,
+                                lineWidth: isTargeted ? 2.5 : 2
+                            )
+                    )
+                    .gvMatchedTransitionSource(id: game.id, in: detailNamespace)
+
+                Text(game.title)
+                    .font((isExpandedCanvas ? Font.subheadline : Font.footnote).weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                HStack(spacing: 4) {
+                    Text("#\(rank) · \(rowRightLabel(for: game))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if queuedGames.count > 1 {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+        }
+        .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
+        .draggable(game.id.uuidString)
+        .dropDestination(for: String.self) { items, _ in
+            dropTargetGameID = nil
+            guard let raw = items.first,
+                  let draggedID = UUID(uuidString: raw),
+                  draggedID != game.id else {
+                return false
+            }
+            var ids = queuedGames.map(\.id)
+            guard let fromIndex = ids.firstIndex(of: draggedID),
+                  let toIndex = ids.firstIndex(of: game.id) else {
+                return false
+            }
+            let moved = ids.remove(at: fromIndex)
+            ids.insert(moved, at: toIndex)
+            reorderGames(to: ids)
+            return true
+        } isTargeted: { targeted in
+            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                if targeted {
+                    dropTargetGameID = game.id
+                } else if dropTargetGameID == game.id {
+                    dropTargetGameID = nil
+                }
+            }
+        }
+        .contextMenu {
+            Button("Start Playing", systemImage: "play.fill") {
+                startPlaying(game)
+            }
+            if index > 0 {
+                Button("Move to Top", systemImage: "arrow.up.to.line") {
+                    moveToTop(from: index)
+                }
+                Button("Move Up", systemImage: "arrow.up") {
+                    moveGames(from: IndexSet(integer: index), to: index - 1)
+                }
+            }
+            if index < queuedGames.count - 1 {
+                Button("Move Down", systemImage: "arrow.down") {
+                    moveGames(from: IndexSet(integer: index), to: index + 2)
+                }
+            }
+            Divider()
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                deleteGame(game)
             }
         }
     }
@@ -248,6 +452,9 @@ struct QueueView: View {
     }
 
     private func deleteGame(_ game: GameEntry) {
+        if selectedGameID == game.id {
+            selectedGameID = nil
+        }
         if coordinator.selectedGameID == game.id {
             coordinator.selectedGameID = nil
         }

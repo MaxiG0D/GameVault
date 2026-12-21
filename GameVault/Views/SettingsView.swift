@@ -77,6 +77,42 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Wide Screen Detail") {
+                ForEach(DetailPresentationStyle.allCases) { style in
+                    Button {
+                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            coordinator.detailPresentationStyle = style
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: style.systemImage)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, alignment: .center)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(style.displayName)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text(style.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            if coordinator.detailPresentationStyle == style {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
             Section("App Icon") {
                 ForEach(AppIconChoice.allCases) { choice in
                     Button {

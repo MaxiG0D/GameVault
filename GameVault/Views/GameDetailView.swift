@@ -4,6 +4,8 @@ import SwiftUI
 struct GameDetailView: View {
     @Bindable var game: GameEntry
     var isExpandedLayout: Bool = false
+    var presentsOwnSheets: Bool = false
+    var onDeleteDismiss: (() -> Void)? = nil
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,6 +18,8 @@ struct GameDetailView: View {
     @State private var showingDeleteConfirm = false
     @State private var showingCustomTTB = false
     @State private var customTTBHoursText = ""
+    @State private var showingLocalLogSession = false
+    @State private var showingLocalEditGame = false
 
     private var trimmedSummary: String {
         game.summary.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -90,10 +94,10 @@ struct GameDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Edit Details", systemImage: "pencil") {
-                        coordinator.editingGameID = game.id
+                        openEditDetails()
                     }
                     Button("Log Session…", systemImage: "clock") {
-                        coordinator.openLogSession(for: game.id)
+                        openLogSession()
                     }
                     if !showsRatingAndReview {
                         Button("Rate & Review", systemImage: "star") {
@@ -124,6 +128,7 @@ struct GameDetailView: View {
                 modelContext.delete(game)
                 try? modelContext.save()
                 SharedModelContainer.reloadWidgets()
+                onDeleteDismiss?()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -151,6 +156,32 @@ struct GameDetailView: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: $showingLocalLogSession) {
+            LogSessionSheet(game: game)
+                .environment(\.gvDarkTheme, coordinator.darkTheme)
+                .preferredColorScheme(coordinator.appAppearance.colorScheme)
+        }
+        .sheet(isPresented: $showingLocalEditGame) {
+            EditGameSheet(game: game)
+                .environment(\.gvDarkTheme, coordinator.darkTheme)
+                .preferredColorScheme(coordinator.appAppearance.colorScheme)
+        }
+    }
+
+    private func openLogSession() {
+        if presentsOwnSheets {
+            showingLocalLogSession = true
+        } else {
+            coordinator.openLogSession(for: game.id)
+        }
+    }
+
+    private func openEditDetails() {
+        if presentsOwnSheets {
+            showingLocalEditGame = true
+        } else {
+            coordinator.editingGameID = game.id
         }
     }
 
@@ -222,7 +253,7 @@ struct GameDetailView: View {
             Divider()
             HStack(spacing: 0) {
                 Button {
-                    coordinator.openLogSession(for: game.id)
+                    openLogSession()
                 } label: {
                     metricColumn(
                         value: DurationFormatter.hoursShort(seconds: game.totalPlaytimeSeconds),
@@ -303,7 +334,7 @@ struct GameDetailView: View {
         VStack(spacing: 0) {
             HStack {
                 Button {
-                    coordinator.openLogSession(for: game.id)
+                    openLogSession()
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "plus")

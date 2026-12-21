@@ -8,6 +8,7 @@ enum AppConstants {
     static let storeFileName = "GameVault.store"
     static let appAppearanceDefaultsKey = "gamevault.appAppearance"
     static let darkThemeDefaultsKey = "gamevault.darkTheme"
+    static let detailPresentationStyleDefaultsKey = "gamevault.detailPresentationStyle"
 
     static var sharedDefaults: UserDefaults {
         UserDefaults(suiteName: appGroupID) ?? .standard
@@ -91,5 +92,52 @@ enum DarkTheme: String, CaseIterable, Identifiable, Sendable {
 
     func save() {
         AppConstants.sharedDefaults.set(rawValue, forKey: AppConstants.darkThemeDefaultsKey)
+    }
+}
+
+enum DetailPresentationStyle: String, CaseIterable, Identifiable, Sendable {
+    case sheet
+    case inspector
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .sheet: "Slide-Down Sheet"
+        case .inspector: "Side Inspector"
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .sheet: "Sheet"
+        case .inspector: "Inspector"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .sheet: "Full-width gallery with pull-down detail"
+        case .inspector: "Reflowing gallery with collapsible side panel"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .sheet: "rectangle.bottomhalf.inset.filled"
+        case .inspector: "sidebar.right"
+        }
+    }
+
+    static func saved() -> DetailPresentationStyle {
+        guard let raw = AppConstants.sharedDefaults.string(forKey: AppConstants.detailPresentationStyleDefaultsKey),
+              let value = DetailPresentationStyle(rawValue: raw) else {
+            return .sheet
+        }
+        return value
+    }
+
+    func save() {
+        AppConstants.sharedDefaults.set(rawValue, forKey: AppConstants.detailPresentationStyleDefaultsKey)
     }
 }

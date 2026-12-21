@@ -17,13 +17,24 @@ struct LibraryView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
 
+    @State private var selectedGameID: UUID?
     @State private var statusFilter: GameStatus? = nil
     @State private var sortOption: SortOption = .recent
-    @State private var layoutMode: LayoutMode = .list
+    @State private var layoutMode: LayoutMode = .grid
     @State private var searchText = ""
+    @Namespace private var detailNamespace
+
+    private var isExpandedCanvas: Bool {
+        #if os(macOS)
+        true
+        #else
+        horizontalSizeClass == .regular
+        #endif
+    }
 
     private var filteredGames: [GameEntry] {
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -57,12 +68,15 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        @Bindable var coordinator = coordinator
-
-        AdaptiveGameSplit(selectedGameID: $coordinator.selectedGameID, allGames: allGames) {
+        AdaptiveCanvasBrowser(
+            selectedGameID: $selectedGameID,
+            allGames: allGames,
+            zoomNamespace: detailNamespace,
+            usesZoomTransition: true
+        ) {
             VStack(spacing: 0) {
                 filterStrip
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, isExpandedCanvas ? 24 : 16)
                     .padding(.top, 4)
                     .padding(.bottom, 10)
 
@@ -90,7 +104,10 @@ struct LibraryView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     sortAndLayoutMenu
                 }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if isExpandedCanvas {
+                        DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+                    }
                     Button {
                         coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
                     } label: {
@@ -102,6 +119,8 @@ struct LibraryView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     sortAndLayoutMenu
 
+                    DetailStyleMenuButton(onBeforeSwitch: { selectedGameID = nil })
+
                     Button {
                         coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
                     } label: {
@@ -112,6 +131,22 @@ struct LibraryView: View {
                 #endif
             }
         }
+    }
+
+    private func selectGame(_ id: UUID) {
+        if isExpandedCanvas && coordinator.detailPresentationStyle == .inspector {
+            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                selectedGameID = (selectedGameID == id) ? nil : id
+            }
+        } else {
+            selectedGameID = id
+        }
+    }
+
+    private func isInspected(_ game: GameEntry) -> Bool {
+        isExpandedCanvas
+            && coordinator.detailPresentationStyle == .inspector
+            && selectedGameID == game.id
     }
 
     private var sortAndLayoutMenu: some View {
@@ -132,6 +167,26 @@ struct LibraryView: View {
                     systemImage: layoutMode == .list ? "square.grid.2x2" : "list.bullet"
                 )
             }
+            if isExpandedCanvas {
+                Divider()
+                Picker(
+                    "Detail Style",
+                    selection: Binding(
+                        get: { coordinator.detailPresentationStyle },
+                        set: { newStyle in
+                            guard coordinator.detailPresentationStyle != newStyle else { return }
+                            selectedGameID = nil
+                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                                coordinator.detailPresentationStyle = newStyle
+                            }
+                        }
+                    )
+                ) {
+                    ForEach(DetailPresentationStyle.allCases) { style in
+                        Label(style.displayName, systemImage: style.systemImage).tag(style)
+                    }
+                }
+            }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
         }
@@ -139,20 +194,31 @@ struct LibraryView: View {
     }
 
     private var filterStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                filterPill(title: "All", isActive: statusFilter == nil) {
-                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                        statusFilter = nil
-                    }
-                }
-                ForEach(GameStatus.allCases) { status in
-                    filterPill(title: status.displayName, isActive: statusFilter == status) {
+        HStack(spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    filterPill(title: "All", isActive: statusFilter == nil) {
                         withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            statusFilter = status
+                            statusFilter = nil
+                        }
+                    }
+                    ForEach(GameStatus.allCases) { status in
+                        filterPill(title: status.displayName, isActive: statusFilter == status) {
+                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                                statusFilter = status
+                            }
                         }
                     }
                 }
+            }
+
+            if isExpandedCanvas {
+                Text(filteredGames.count == 1 ? "1 game" : "\(filteredGames.count) games")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .fixedSize()
             }
         }
     }
@@ -180,9 +246,10 @@ struct LibraryView: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(filteredGames) { game in
-                    let isSelected = coordinator.selectedGameID == game.id
+                    let inspected = isInspected(game)
                     HStack(spacing: 13) {
                         CoverPosterView(title: game.title, urlString: game.coverURLString, width: 48, cornerRadius: 6)
+                            .gvMatchedTransitionSource(id: game.id, in: detailNamespace)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(game.title)
@@ -204,30 +271,19 @@ struct LibraryView: View {
                             .fixedSize()
                     }
                     .padding(.vertical, 10)
-                    .padding(.horizontal, 20)
-                    .background(isSelected ? Color.gvSecondaryBackground : Color.clear)
+                    .padding(.horizontal, isExpandedCanvas ? 24 : 20)
+                    .background(inspected ? Color.gvSecondaryBackground : Color.clear)
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        coordinator.selectedGameID = game.id
+                        selectGame(game.id)
                     }
                     .contextMenu {
-                        ForEach(GameStatus.allCases) { status in
-                            if status != game.status {
-                                Button("Move to \(status.displayName)", systemImage: status.systemImage) {
-                                    let nextOrder = (allGames.filter { $0.status == .queued }.map(\.queueOrder).max() ?? -1) + 1
-                                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                        game.transitionStatus(to: status, nextQueueOrder: nextOrder)
-                                        try? modelContext.save()
-                                    }
-                                    SharedModelContainer.reloadWidgets()
-                                }
-                            }
-                        }
+                        gameContextMenu(for: game)
                     }
 
                     if game.id != filteredGames.last?.id {
                         Divider()
-                            .padding(.leading, 81)
+                            .padding(.leading, isExpandedCanvas ? 85 : 81)
                     }
                 }
             }
@@ -236,41 +292,94 @@ struct LibraryView: View {
     }
 
     private var gridContent: some View {
-        ScrollView {
+        let minWidth: CGFloat = isExpandedCanvas ? 140 : 106
+        let maxWidth: CGFloat = isExpandedCanvas ? 185 : 140
+        let colSpacing: CGFloat = isExpandedCanvas ? 16 : 12
+        let rowSpacing: CGFloat = isExpandedCanvas ? 20 : 16
+
+        return ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 126, maximum: 185), spacing: 14, alignment: .top)],
-                spacing: 18
+                columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: colSpacing, alignment: .top)],
+                spacing: rowSpacing
             ) {
                 ForEach(filteredGames) { game in
-                    let isSelected = coordinator.selectedGameID == game.id
+                    let inspected = isInspected(game)
                     Button {
-                        coordinator.selectedGameID = game.id
+                        selectGame(game.id)
                     } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 8)
+                        VStack(alignment: .leading, spacing: isExpandedCanvas ? 7 : 6) {
+                            CoverPosterView(title: game.title, urlString: game.coverURLString, cornerRadius: 10)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(inspected ? Color.accentColor : Color.clear, lineWidth: 2)
                                 )
+                                .gvMatchedTransitionSource(id: game.id, in: detailNamespace)
+
                             Text(game.title)
-                                .font(.footnote.weight(.semibold))
+                                .font((isExpandedCanvas ? Font.subheadline : Font.footnote).weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            HStack {
+
+                            HStack(spacing: 4) {
                                 Text(game.status.displayName)
                                     .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(trailingLabel(for: game))
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                gridTrailingMetric(for: game)
                             }
                             .font(.caption)
                         }
                     }
                     .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
+                    .contextMenu {
+                        gameContextMenu(for: game)
+                    }
                 }
             }
-            .padding(20)
+            .padding(.horizontal, isExpandedCanvas ? 24 : 16)
+            .padding(.vertical, isExpandedCanvas ? 20 : 16)
+        }
+    }
+
+    @ViewBuilder
+    private func gridTrailingMetric(for game: GameEntry) -> some View {
+        if let rating = game.rating {
+            HStack(spacing: 2) {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.gvStar)
+                Text("\(rating)")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.primary)
+                    .monospacedDigit()
+            }
+        } else {
+            Text(trailingLabel(for: game))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+
+    @ViewBuilder
+    private func gameContextMenu(for game: GameEntry) -> some View {
+        Button("Log Session…", systemImage: "clock") {
+            coordinator.openLogSession(for: game.id)
+        }
+        Button("Edit Details", systemImage: "pencil") {
+            coordinator.editingGameID = game.id
+        }
+        Divider()
+        ForEach(GameStatus.allCases) { status in
+            if status != game.status {
+                Button("Move to \(status.displayName)", systemImage: status.systemImage) {
+                    let nextOrder = (allGames.filter { $0.status == .queued }.map(\.queueOrder).max() ?? -1) + 1
+                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                        game.transitionStatus(to: status, nextQueueOrder: nextOrder)
+                        try? modelContext.save()
+                    }
+                    SharedModelContainer.reloadWidgets()
+                }
+            }
         }
     }
 

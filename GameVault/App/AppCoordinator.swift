@@ -54,6 +54,13 @@ final class AppCoordinator {
         }
     }
 
+    var detailPresentationStyle: DetailPresentationStyle = DetailPresentationStyle.saved() {
+        didSet {
+            guard detailPresentationStyle != oldValue else { return }
+            detailPresentationStyle.save()
+        }
+    }
+
     func openAddGame(defaultStatus: GameStatus = .queued) {
         defaultAddStatus = defaultStatus
         showingAddGame = true
