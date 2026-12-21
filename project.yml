@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: NZN9M2VV5J
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: complete
 
@@ -40,8 +40,10 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.entertainment"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        CODE_SIGN_ENTITLEMENTS: GameVault/Resources/GameVault.entitlements
-        ENABLE_APP_SANDBOX: YES
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": GameVault/Resources/GameVault-iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": GameVault/Resources/GameVault-iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": GameVault/Resources/GameVault-macOS.entitlements
+        "ENABLE_APP_SANDBOX[sdk=macosx*]": YES
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         TARGETED_DEVICE_FAMILY: "1,2"
