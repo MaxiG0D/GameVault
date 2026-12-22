@@ -401,3 +401,84 @@ private struct TabTitleBar: ViewModifier {
     }
 }
 #endif
+
+#if os(iOS)
+/// Turns false as a page starts to leave. `onDisappear` waits until it is gone.
+struct ScreenPresence: UIViewControllerRepresentable {
+    @Binding var isOnScreen: Bool
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.onChange = { isOnScreen = $0 }
+    }
+
+    final class Controller: UIViewController {
+        var onChange: (Bool) -> Void = { _ in }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            onChange(true)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            onChange(false)
+        }
+    }
+}
+
+/// Colors the clock and battery alone. SwiftUI can only do it together with the toolbar and tab bar.
+@MainActor
+enum StatusBarTint {
+    private static var owner: UUID?
+    private static var style: UIStatusBarStyle = .default
+    private static var answering: Set<ObjectIdentifier> = []
+
+    static func set(_ scheme: ColorScheme?, for id: UUID) {
+        guard let scheme else { return release(id) }
+        owner = id
+        apply(scheme == .dark ? .lightContent : .darkContent)
+    }
+
+    static func release(_ id: UUID) {
+        guard owner == id else { return }
+        owner = nil
+        apply(.default)
+    }
+
+    private static func apply(_ newStyle: UIStatusBarStyle) {
+        guard newStyle != style else { return }
+        style = newStyle
+        let roots = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+        for root in roots {
+            answerForStatusBar(type(of: root))
+            UIView.animate(withDuration: 0.25) { root.setNeedsStatusBarAppearanceUpdate() }
+        }
+    }
+
+    /// The window's root controller belongs to SwiftUI, so it is taught to answer with `style`.
+    private static func answerForStatusBar(_ type: UIViewController.Type) {
+        guard answering.insert(ObjectIdentifier(type)).inserted else { return }
+        let ownStyle = #selector(getter: UIViewController.preferredStatusBarStyle)
+        let child = #selector(getter: UIViewController.childForStatusBarStyle)
+        guard let styleMethod = class_getInstanceMethod(type, ownStyle),
+              let childMethod = class_getInstanceMethod(type, child) else { return }
+
+        typealias ChildGetter = @convention(c) (UIViewController, Selector) -> UIViewController?
+        typealias StyleGetter = @convention(c) (UIViewController, Selector) -> UIStatusBarStyle
+        let systemStyle = unsafeBitCast(method_getImplementation(styleMethod), to: StyleGetter.self)
+        let systemChild = unsafeBitCast(method_getImplementation(childMethod), to: ChildGetter.self)
+
+        let styleBlock: @convention(block) (UIViewController) -> UIStatusBarStyle = { controller in
+            style == .default ? systemStyle(controller, ownStyle) : style
+        }
+        let childBlock: @convention(block) (UIViewController) -> UIViewController? = { controller in
+            style == .default ? systemChild(controller, child) : nil
+        }
+        class_replaceMethod(type, ownStyle, imp_implementationWithBlock(styleBlock), method_getTypeEncoding(styleMethod))
+        class_replaceMethod(type, child, imp_implementationWithBlock(childBlock), method_getTypeEncoding(childMethod))
+    }
+}
+#endif

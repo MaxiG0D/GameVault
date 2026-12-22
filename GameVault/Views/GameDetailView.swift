@@ -28,6 +28,12 @@ struct GameDetailView: View {
     @State private var refreshTask: Task<Void, Never>?
     @State private var loadedCoverImage: PlatformImage?
     @State private var loadedCoverURLString: String?
+    @State private var sideInsets = EdgeInsets()
+    @State private var isOnScreen = false
+    /// The banner still sits behind the clock in the Duo's side strip.
+    @State private var isArtBehindClock = true
+    @State private var isArtDarkBehindClock: Bool?
+    @State private var clockOwner = UUID()
 
     private var heroCoverImage: PlatformImage? {
         guard let urlString = game.coverURLString, !urlString.isEmpty else { return nil }
@@ -43,6 +49,14 @@ struct GameDetailView: View {
 
     private var usesHeroBanner: Bool {
         backdropStyle != .off && heroCoverImage != nil
+    }
+
+    /// Nil leaves the clock and battery to the system. iOS doesn't adapt them to the art by itself.
+    private var clockScheme: ColorScheme? {
+        guard isOnScreen, grow == nil, sideInsets.trailing > 40, usesHeroBanner, isArtBehindClock,
+              coordinator.editingGameID == nil, !showingIGDBMatchPicker,
+              let isArtDarkBehindClock else { return nil }
+        return isArtDarkBehindClock ? .dark : .light
     }
 
     private var usesFrostedMetrics: Bool {
@@ -165,8 +179,25 @@ struct GameDetailView: View {
                             GameHeroBannerLayer(image: heroImage, style: backdropStyle)
                                 .frame(height: bannerHeight + topBleed)
                                 .frame(maxWidth: .infinity)
+                                // Only the art runs behind the Duo's side strip.
+                                .padding(.leading, -sideInsets.leading)
+                                .padding(.trailing, -sideInsets.trailing)
                                 .offset(y: -topBleed)
                         }
+                    }
+                }
+                .scrollClipDisabled(grow == nil)
+                .onGeometryChange(for: EdgeInsets.self) { proxy in
+                    EdgeInsets(top: 0, leading: proxy.safeAreaInsets.leading, bottom: 0, trailing: proxy.safeAreaInsets.trailing)
+                } action: { sideInsets = $0 }
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+                    guard grow == nil else { return }
+                    // Two lines, so resting on one can't flip the clock back and forth.
+                    let leaves: CGFloat = backdropStyle == .featheredHero ? 80 : 28
+                    if isArtBehindClock, y > leaves {
+                        isArtBehindClock = false
+                    } else if !isArtBehindClock, y < leaves - 6 {
+                        isArtBehindClock = true
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
@@ -216,6 +247,14 @@ struct GameDetailView: View {
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .background { ScreenPresence(isOnScreen: $isOnScreen).frame(width: 0, height: 0) }
+        .onDisappear { StatusBarTint.release(clockOwner) }
+        .onChange(of: heroCoverImage, initial: true) { _, image in
+            isArtDarkBehindClock = image?.cgImage.flatMap(GameHeroBannerLayer.isDarkBehindClock)
+        }
+        .onChange(of: clockScheme, initial: true) { _, scheme in
+            StatusBarTint.set(scheme, for: clockOwner)
+        }
         #endif
         .toolbar {
             if onCloseInspector == nil {

@@ -269,6 +269,24 @@ struct GameHeroBannerLayer: View {
         .allowsHitTesting(false)
     }
 
+    /// Whether white reads better than black where the closed Duo's clock sits on the banner.
+    static func isDarkBehindClock(_ cover: CGImage) -> Bool? {
+        let width = CGFloat(cover.width), height = CGFloat(cover.height)
+        let area = CGRect(x: width * 0.80, y: height * 0.30, width: width * 0.18, height: height * 0.17)
+        var pixel: UInt8 = 0
+        let drawn = withUnsafeMutableBytes(of: &pixel) { buffer -> Bool in
+            guard let crop = cover.cropping(to: area), let context = CGContext(
+                data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return false }
+            context.interpolationQuality = .high
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        // The banner's own shade takes a little under half the light there.
+        return drawn ? Double(pixel) / 255 * 0.55 + 0.03 < 0.46 : nil
+    }
+
     private var scrimGradient: LinearGradient {
         if style == .featheredHero {
             return LinearGradient(
