@@ -28,6 +28,12 @@ struct LogSessionSheet: View {
 
     private enum Field { case total, note }
 
+    /// The crop chosen when the sheet took this shape. Kept between modes, so the art holds still while its room grows.
+    private final class Framing {
+        var canvas = Canvas()
+        var top: CGFloat = 0
+    }
+
     @Bindable var game: GameEntry
 
     @Environment(\.dismiss) private var dismiss
@@ -44,8 +50,9 @@ struct LogSessionSheet: View {
     @State private var note: String = ""
     @State private var totalHoursText: String = ""
     @State private var showsCalendar = false
-    @State private var art: (image: PlatformImage, tone: CoverTone)?
+    @State private var art: (image: PlatformImage, tone: CoverTone, focus: CoverFocus?)?
     @State private var canvas = Canvas()
+    @State private var framing = Framing()
     @FocusState private var focus: Field?
 
     private let quickPresets: [(label: String, minutes: Int)] = [
@@ -92,8 +99,9 @@ struct LogSessionSheet: View {
         .onAppear {
             // Already in memory from the screen behind, so the sheet rises with its art.
             if let image = CoverImageCache.shared.cachedImage(for: game.coverURLString),
-               let cgImage = Self.cgImage(image), let tone = CoverTone(cgImage) {
-                art = (image, tone)
+               let cgImage = Self.cgImage(image), let tone = CoverTone(cgImage),
+               let focus = CoverFocusStore.savedFocus(for: game.coverURLString) {
+                art = (image, tone, focus)
             }
         }
         .task { await loadArt() }
@@ -178,12 +186,14 @@ struct LogSessionSheet: View {
         }
     }
 
-    /// The top of the cover, dissolving into its own blur.
+    /// The part of the cover worth seeing, dissolving into its own blur.
     private var topArt: some View {
         GeometryReader { proxy in
             let height = proxy.size.height + 24
+            let coverHeight = max(height, canvas.fullWidth * coverAspect)
             artImage
-                .frame(width: canvas.fullWidth, height: canvas.fullWidth * 1.5)
+                .frame(width: canvas.fullWidth, height: coverHeight)
+                .offset(y: -coverHeight * artTop(height: height, coverHeight: coverHeight))
                 .frame(width: canvas.fullWidth, height: height, alignment: .top)
                 .clipped()
                 .mask {
@@ -201,6 +211,26 @@ struct LogSessionSheet: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var coverAspect: CGFloat {
+        guard let size = art?.image.size, size.width > 0 else { return 1.5 }
+        return size.height / size.width
+    }
+
+    private func artTop(height: CGFloat, coverHeight: CGFloat) -> CGFloat {
+        guard let focus = art?.focus, height > 0 else { return 0 }
+        let window = height / coverHeight
+        guard framing.canvas != canvas else { return min(framing.top, 1 - window) }
+        let bar = max(canvas.insets.top, canvas.isRoomy ? 20 : 16) + barHeight + 8
+        framing.top = focus.cropTop(
+            window: window,
+            clear: min(bar / height, 0.5)...0.62,
+            fadeEnd: 0.92,
+            trailing: canvas.insets.trailing / canvas.fullWidth
+        )
+        framing.canvas = canvas
+        return framing.top
     }
 
     private func sideArt(width: CGFloat) -> some View {
@@ -569,13 +599,21 @@ struct LogSessionSheet: View {
     }
 
     private func loadArt() async {
-        guard art == nil,
-              let image = await CoverImageCache.shared.loadImage(from: game.coverURLString),
+        guard art == nil, let coverURL = game.coverURLString,
+              let image = await CoverImageCache.shared.loadImage(from: coverURL),
               let cgImage = Self.cgImage(image) else { return }
         let tone = await Task.detached { CoverTone(cgImage) }.value
+        // Before the art shows, so it never moves once it is on screen. The first reading ever can take
+        // much longer than the rest, so past a second the art shows from its top.
+        Task.detached { await CoverFocusStore.shared.focus(for: coverURL, image: cgImage) }
+        var focus = CoverFocusStore.savedFocus(for: coverURL)
+        for _ in 0..<20 where focus == nil {
+            try? await Task.sleep(for: .milliseconds(50))
+            focus = CoverFocusStore.savedFocus(for: coverURL)
+        }
         guard !Task.isCancelled, let tone else { return }
         withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
-            art = (image, tone)
+            art = (image, tone, focus)
         }
     }
 

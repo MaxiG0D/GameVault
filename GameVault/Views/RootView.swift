@@ -256,6 +256,7 @@ struct RootView: View {
         let upNextURLs = (games.readyQueue() + games.comingSoonQueue())
             .prefix(3)
             .map(\.coverURLString)
+        CoverFocusStore.shared.prepare(urlStrings: Array(playingURLs) + games.map(\.coverURLString))
         let urls = Array(playingURLs) + Array(upNextURLs)
         guard !urls.isEmpty else { return }
         CoverImageCache.shared.prefetch(urlStrings: urls)
