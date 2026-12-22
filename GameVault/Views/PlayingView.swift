@@ -639,61 +639,83 @@ private struct HeroGameSection: View {
                     .padding(.top, 6)
                 }
 
-                HStack(spacing: 8) {
-                    heroQuickButton(label: "+30m", seconds: 30 * 60, isExpanded: true)
-                    heroQuickButton(label: "+1h", seconds: 60 * 60, isExpanded: true)
-
-                    Button(action: onOpenLogSheet) {
-                        Text("Log Session…")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(usesArtCard ? Color.white : Color.accentColor)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(
-                                usesArtCard
-                                    ? GameStatus.playing.solidFillColor
-                                    : Color.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.12),
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(
-                                        usesArtCard ? Color.white.opacity(0.24) : Color.accentColor.opacity(0.28),
-                                        lineWidth: 0.5
-                                    )
-                            )
-                    }
-                    .buttonStyle(TactileButtonStyle())
-
-                    Spacer()
-
-                    Button(action: onSelect) {
-                        HStack(spacing: 4) {
-                            Text("Details")
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(usesArtCard ? Color.white : Color.primary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 8)
-                        .background(
-                            usesArtCard ? Color.white.opacity(0.18) : Color.gvSecondaryBackground,
-                            in: Capsule()
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    usesArtCard ? Color.white.opacity(0.30) : Color.gvBorder,
-                                    lineWidth: 0.5
-                                )
-                        )
-                    }
-                    .buttonStyle(TactileButtonStyle())
+                ViewThatFits(in: .horizontal) {
+                    expandedButtons(logLabel: "Log Session…")
+                    expandedButtons(logLabel: "Log")
+                    expandedButtons(logLabel: "Log", showsDetailsLabel: false, spacing: 6, sidePadding: 10)
                 }
                 .padding(.top, 16)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func expandedButtons(
+        logLabel: String,
+        showsDetailsLabel: Bool = true,
+        spacing: CGFloat = 8,
+        sidePadding: CGFloat = 14
+    ) -> some View {
+        HStack(spacing: spacing) {
+            heroQuickButton(label: "+30m", seconds: 30 * 60, isExpanded: true, sidePadding: sidePadding)
+            heroQuickButton(label: "+1h", seconds: 60 * 60, isExpanded: true, sidePadding: sidePadding)
+
+            Button(action: onOpenLogSheet) {
+                Text(logLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(usesArtCard ? Color.white : Color.accentColor)
+                    .padding(.horizontal, sidePadding)
+                    .padding(.vertical, 8)
+                    .background(
+                        usesArtCard
+                            ? GameStatus.playing.solidFillColor
+                            : Color.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.12),
+                        in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(
+                                usesArtCard ? Color.white.opacity(0.24) : Color.accentColor.opacity(0.28),
+                                lineWidth: 0.5
+                            )
+                    )
+            }
+            .buttonStyle(TactileButtonStyle())
+            .accessibilityLabel("Log Session")
+            .layoutPriority(1)
+
+            Spacer(minLength: 0)
+                .layoutPriority(-1)
+
+            Button(action: onSelect) {
+                HStack(spacing: 4) {
+                    if showsDetailsLabel {
+                        Text("Details")
+                            .lineLimit(1)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(usesArtCard ? Color.white : Color.primary)
+                .padding(.horizontal, showsDetailsLabel ? sidePadding - 1 : 0)
+                .padding(.vertical, showsDetailsLabel ? 8 : 0)
+                .frame(width: showsDetailsLabel ? nil : 30, height: showsDetailsLabel ? nil : 30)
+                .background(
+                    usesArtCard ? Color.white.opacity(0.18) : Color.gvSecondaryBackground,
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            usesArtCard ? Color.white.opacity(0.30) : Color.gvBorder,
+                            lineWidth: 0.5
+                        )
+                )
+            }
+            .buttonStyle(TactileButtonStyle())
+            .accessibilityLabel("Details")
         }
     }
 
@@ -794,15 +816,16 @@ private struct HeroGameSection: View {
         }
     }
 
-    private func heroQuickButton(label: String, seconds: Int, isExpanded: Bool) -> some View {
+    private func heroQuickButton(label: String, seconds: Int, isExpanded: Bool, sidePadding: CGFloat = 12) -> some View {
         Button {
             onQuickLog(seconds)
         } label: {
             Text(label)
                 .font(isExpanded ? .subheadline.weight(.semibold) : .footnote.weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(usesArtCard ? Color.white : Color.primary)
-                .padding(.horizontal, isExpanded ? 14 : 12)
+                .padding(.horizontal, sidePadding)
                 .padding(.vertical, isExpanded ? 8 : 7.5)
                 .background(
                     usesArtCard ? Color.white.opacity(0.20) : Color.gvSecondaryBackground,

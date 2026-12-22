@@ -380,12 +380,14 @@ struct GameDetailView: View {
                 Spacer(minLength: 0)
             }
 
-            HStack(spacing: isExpandedLayout ? 10 : 8) {
-                statusMenu
-
-                if !game.trailers.isEmpty {
-                    trailerButton
-                        .transition(.opacity)
+            Group {
+                if grow != nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { statusAndTrailer }
+                        VStack(alignment: .leading, spacing: 8) { statusAndTrailer }
+                    }
+                } else {
+                    HStack(spacing: isExpandedLayout ? 10 : 8) { statusAndTrailer }
                 }
             }
             .animation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion), value: game.trailers.isEmpty)
@@ -407,6 +409,16 @@ struct GameDetailView: View {
                 }
             }
             await titles
+        }
+    }
+
+    @ViewBuilder
+    private var statusAndTrailer: some View {
+        statusMenu
+
+        if !game.trailers.isEmpty {
+            trailerButton
+                .transition(.opacity)
         }
     }
 
@@ -699,41 +711,10 @@ struct GameDetailView: View {
 
     private var actionStrip: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button {
-                    openLogSession()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus")
-                            .font(.subheadline.weight(.bold))
-                        Text("Log Session")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .foregroundStyle(isOnDarkCard ? Color.white : Color.accentColor)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .frame(minHeight: 38)
-                    .background(
-                        isOnDarkCard
-                            ? Color.accentColor
-                            : (usesFrostedLowerCards && colorScheme == .light)
-                                ? Color.white.opacity(0.78)
-                                : Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.11),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.5)
-                    )
-                }
-                .buttonStyle(TactileButtonStyle())
-
-                Spacer()
-
-                HStack(spacing: 8) {
-                    quickStepButton(label: "+30m", seconds: 30 * 60)
-                    quickStepButton(label: "+1h", seconds: 60 * 60)
-                }
+            ViewThatFits(in: .horizontal) {
+                actionButtons(logLabel: "Log Session")
+                actionButtons(logLabel: "Log Session", spacing: 6, sidePadding: 10)
+                actionButtons(logLabel: "Log", spacing: 4, sidePadding: 8)
             }
             .padding(.top, 14)
             .padding(.bottom, 12)
@@ -741,7 +722,48 @@ struct GameDetailView: View {
         }
     }
 
-    private func quickStepButton(label: String, seconds: Int) -> some View {
+    private func actionButtons(logLabel: String, spacing: CGFloat = 8, sidePadding: CGFloat = 14) -> some View {
+        HStack(spacing: spacing) {
+            Button {
+                openLogSession()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                        .font(.subheadline.weight(.bold))
+                    Text(logLabel)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(isOnDarkCard ? Color.white : Color.accentColor)
+                .padding(.horizontal, sidePadding)
+                .padding(.vertical, 9)
+                .frame(minHeight: 38)
+                .background(
+                    isOnDarkCard
+                        ? Color.accentColor
+                        : (usesFrostedLowerCards && colorScheme == .light)
+                            ? Color.white.opacity(0.78)
+                            : Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.11),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.5)
+                )
+            }
+            .buttonStyle(TactileButtonStyle())
+            .accessibilityLabel("Log Session")
+            .layoutPriority(1)
+
+            Spacer(minLength: 0)
+                .layoutPriority(-1)
+
+            quickStepButton(label: "+30m", seconds: 30 * 60, sidePadding: sidePadding - 1)
+            quickStepButton(label: "+1h", seconds: 60 * 60, sidePadding: sidePadding - 1)
+        }
+    }
+
+    private func quickStepButton(label: String, seconds: Int, sidePadding: CGFloat) -> some View {
         Button {
             withAnimation(Motion.resolve(Motion.heroPromote, reduceMotion: reduceMotion)) {
                 game.logSession(durationSeconds: seconds, in: modelContext)
@@ -752,8 +774,9 @@ struct GameDetailView: View {
             Text(label)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 13)
+                .padding(.horizontal, sidePadding)
                 .padding(.vertical, 9)
                 .frame(minHeight: 38)
                 .background(lowerCardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
