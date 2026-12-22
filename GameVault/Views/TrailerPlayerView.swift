@@ -106,6 +106,7 @@ struct TrailerPlayerView: View {
                 Button(action: close) {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
                         .frame(width: 36, height: 36)
                         .contentShape(Circle())
                 }
@@ -123,6 +124,7 @@ struct TrailerPlayerView: View {
         }
         .background(Color.black)
         .ignoresSafeArea()
+        .background { TitlebarFade(isHidden: isShown, duration: reduceMotion ? 0.18 : 0.32) }
         #else
         NavigationStack {
             stage
@@ -326,6 +328,80 @@ struct TrailerPlayerView: View {
         }
     }
 }
+
+#if os(macOS)
+/// Fades the window's bar with the player. SwiftUI can only switch it on and off, which snaps.
+private struct TitlebarFade: NSViewRepresentable {
+    let isHidden: Bool
+    let duration: TimeInterval
+
+    final class BarView: NSView {
+        var wantsBarHidden = false
+        var duration: TimeInterval = 0
+        private weak var bar: NSView?
+        private weak var hiddenToolbar: NSToolbar?
+        private var isBarHidden = false
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            // Full screen moves the bar, so it is put back before the change and hidden again after.
+            let center = NotificationCenter.default
+            for name in [NSWindow.willEnterFullScreenNotification, NSWindow.willExitFullScreenNotification] {
+                center.addObserver(self, selector: #selector(restore), name: name, object: window)
+            }
+            for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+                center.addObserver(self, selector: #selector(apply), name: name, object: window)
+            }
+            apply()
+        }
+
+        @objc func apply() {
+            let hidden = wantsBarHidden
+            guard hidden != isBarHidden else { return }
+            // In full screen the toolbar is in a window of its own.
+            if let window, window.styleMask.contains(.fullScreen) {
+                isBarHidden = hidden
+                window.toolbar?.isVisible = !hidden
+                hiddenToolbar = hidden ? window.toolbar : nil
+                return
+            }
+            bar = bar ?? window?.standardWindowButton(.closeButton)?.superview?.superview
+            guard let bar else { return }
+            isBarHidden = hidden
+            if !hidden { bar.isHidden = false }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = duration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                bar.animator().alphaValue = hidden ? 0 : 1
+            } completionHandler: { [weak self] in
+                // A see-through bar would still take the clicks meant for the close button.
+                MainActor.assumeIsolated {
+                    if self?.isBarHidden == true { self?.bar?.isHidden = true }
+                }
+            }
+        }
+
+        @objc func restore() {
+            isBarHidden = false
+            bar?.isHidden = false
+            bar?.alphaValue = 1
+            hiddenToolbar?.isVisible = true
+        }
+    }
+
+    func makeNSView(context: Context) -> BarView { BarView() }
+    func updateNSView(_ view: BarView, context: Context) {
+        view.wantsBarHidden = isHidden
+        view.duration = duration
+        view.apply()
+    }
+
+    static func dismantleNSView(_ view: BarView, coordinator: ()) { view.restore() }
+}
+#endif
 
 private struct TrailerThumbnail: View {
     let trailer: GameTrailer

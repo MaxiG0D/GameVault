@@ -82,7 +82,6 @@ struct RootView: View {
         mainContent
             .background(Color.gvBackground)
         #if os(macOS)
-        .toolbarVisibility(coordinator.playingTrailers.isEmpty ? .automatic : .hidden, for: .windowToolbar)
         .overlay {
             TrailerPlayerView(trailers: coordinator.playingTrailers, pageColorScheme: colorScheme) { coordinator.playingTrailers = [] }
         }
