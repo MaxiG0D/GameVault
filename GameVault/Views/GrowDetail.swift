@@ -255,25 +255,37 @@ private struct GrowBackdrop: View {
 /// A blurred copy of a cover, small enough to make in a few milliseconds, off the main thread.
 private enum GrowBlur {
     nonisolated(unsafe) private static let cache = NSCache<NSString, CGImage>()
-    /// Creating one costs far more than using it, so there is a single one, made before the first opening.
+    /// Its first blur costs far more than the rest, so there is a single one, used once before the first opening.
     private static let context = CIContext()
+
+    private static let width: CGFloat = 400
 
     static func cached(_ key: String) -> CGImage? { cache.object(forKey: key as NSString) }
 
     static func warmUp() {
-        Task.detached(priority: .utility) { _ = context }
+        Task.detached(priority: .utility) {
+            let blank = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: width, height: width * 4 / 3))
+            _ = blur(blank)
+        }
     }
 
     static func make(_ source: CGImage, key: String) async -> CGImage? {
         await Task.detached(priority: .userInitiated) {
             let input = CIImage(cgImage: source)
-            let scale = 64 / input.extent.width
-            let small = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            let output = small.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: small.extent)
-            guard let result = context.createCGImage(output, from: small.extent) else { return nil }
+            guard let result = blur(input) else { return nil }
             cache.setObject(result, forKey: key as NSString)
             return result
         }.value
+    }
+
+    private static func blur(_ input: CIImage) -> CGImage? {
+        let scale = min(1, width / input.extent.width)
+        let small = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        // 0.75% of the width, the same softness as the Playing card.
+        let output = small.clampedToExtent()
+            .applyingGaussianBlur(sigma: small.extent.width * 0.0075)
+            .cropped(to: small.extent)
+        return context.createCGImage(output, from: small.extent)
     }
 }
 
@@ -367,6 +379,8 @@ struct GrowDetailOverlay: View {
     @State private var hasStarted = false
     @State private var generation = 0
     @State private var backdrop: CGImage?
+    /// Art is on its way or already here. Known from the first frame, so the card never turns dark halfway open.
+    @State private var isArtCard = false
     /// A new detail view for every opening, so it always reports where its cover lands.
     @State private var opening = 0
     @State private var showsSessions = false
@@ -469,10 +483,7 @@ struct GrowDetailOverlay: View {
     }
 
     private func card(for game: GameEntry) -> some View {
-        // With cover art behind it, the card is a dark surface in both appearances, like the Now Playing card.
-        let isArtCard = backdrop != nil
-
-        return GameDetailView(
+        GameDetailView(
             game: game,
             isExpandedLayout: true,
             onDeleteDismiss: onClose,
@@ -496,6 +507,7 @@ struct GrowDetailOverlay: View {
                 progress: progress
             )
         )
+        // With cover art behind it, the card is a dark surface in both appearances, like the Now Playing card.
         .environment(\.colorScheme, isArtCard ? .dark : colorScheme)
         .allowsHitTesting(gameID != nil)
     }
@@ -520,6 +532,7 @@ struct GrowDetailOverlay: View {
         hasStarted = false
         showsSessions = false
         backdrop = nil
+        isArtCard = false
         shownID = id
         loadBackdrop(id)
     }
@@ -530,9 +543,10 @@ struct GrowDetailOverlay: View {
         else { return }
         if let ready = GrowBlur.cached(urlString) {
             backdrop = ready
+            isArtCard = true
             return
         }
-        guard let image = CoverImageCache.shared.memoryCachedImage(for: urlString) else { return }
+        guard let image = CoverImageCache.shared.cachedImage(for: urlString) else { return }
         #if os(macOS)
         let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         #else
@@ -540,10 +554,12 @@ struct GrowDetailOverlay: View {
         #endif
         // Ready within a frame or two, while the card surface is still all but invisible.
         guard let source else { return }
+        isArtCard = true
         let current = generation
         Task {
             let result = await GrowBlur.make(source, key: urlString)
-            if current == generation { backdrop = result }
+            guard current == generation else { return }
+            withAnimation(.easeOut(duration: 0.12)) { backdrop = result }
         }
     }
 
@@ -592,5 +608,6 @@ struct GrowDetailOverlay: View {
         sources.isPageHidden = false
         shownID = nil
         backdrop = nil
+        isArtCard = false
     }
 }
