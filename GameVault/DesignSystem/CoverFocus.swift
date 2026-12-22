@@ -8,10 +8,12 @@ struct CoverFocus: Codable, Equatable, Sendable {
     private static let columns = 12
     private static let rows = 36
     /// Bump when the reading changes, so saved ones are redone.
-    fileprivate static let version = 1
+    fileprivate static let version = 2
 
     /// Row by row from the top. Faces count most, then whatever draws the eye. Lettering counts against.
     private let weights: [Float]
+    /// Where each figure that matters starts, as a share of the cover's height.
+    private let figureTops: [CGFloat]
 
     /// Takes a moment: call off the main actor, or read a saved one from `CoverFocusStore`.
     /// Throws when Vision can't look for what draws the eye, which can pass.
@@ -24,9 +26,10 @@ struct CoverFocus: Codable, Equatable, Sendable {
         let wordRequest = VNRecognizeTextRequest()
         wordRequest.usesLanguageCorrection = false
         let letteringRequest = VNDetectTextRectanglesRequest()
+        let figureRequest = VNGenerateForegroundInstanceMaskRequest()
 
         try VNImageRequestHandler(cgImage: image).perform([
-            faceRequest, peopleRequest, attentionRequest, objectRequest, wordRequest, letteringRequest
+            faceRequest, peopleRequest, attentionRequest, objectRequest, wordRequest, letteringRequest, figureRequest
         ])
 
         let faces = (faceRequest.results ?? []).filter { $0.confidence > 0.6 }.map(\.boundingBox)
@@ -48,6 +51,13 @@ struct CoverFocus: Codable, Equatable, Sendable {
         let total = weights.reduce(0, +)
         if total > 0 {
             for cell in weights.indices { weights[cell] /= total }
+        }
+
+        var figureTops: [CGFloat] = []
+        if let mask = figureRequest.results?.first?.instanceMask {
+            let figures = Self.figures(mask, eye: weights, lettering: lettering)
+            for cell in weights.indices { weights[cell] += figures.weights[cell] }
+            figureTops = figures.tops
         }
 
         func add(_ boxes: [CGRect], weight: Float) {
@@ -72,6 +82,7 @@ struct CoverFocus: Codable, Equatable, Sendable {
 
         for cell in weights.indices { weights[cell] -= 0.004 * lettering[cell] }
         self.weights = weights
+        self.figureTops = figureTops
     }
 
     /// Where a full-width crop should start, as a share of the cover's height.
@@ -95,15 +106,25 @@ struct CoverFocus: Codable, Equatable, Sendable {
             return (fadeEnd - position) / (fadeEnd - clear.upperBound)
         }
 
+        func score(_ top: CGFloat) -> CGFloat {
+            lines.enumerated().reduce(0) { sum, line in
+                sum + line.element * visibility(((CGFloat(line.offset) + 0.5) / CGFloat(Self.rows) - top) / window)
+            }
+        }
+
         var best = (score: -CGFloat.infinity, top: CGFloat(0))
         let steps = 60
         for step in 0...steps {
             let top = (1 - window) * CGFloat(step) / CGFloat(steps)
-            let score = lines.enumerated().reduce(CGFloat(0)) { sum, line in
-                sum + line.element * visibility(((CGFloat(line.offset) + 0.5) / CGFloat(Self.rows) - top) / window)
-            }
+            let score = score(top)
             // Ties stay near the top of the cover.
             if score > best.score + 0.0005 { best = (score, top) }
+        }
+
+        // A small shift that brings the top of a figure into view is worth losing a little below.
+        for figureTop in figureTops {
+            let top = max(0, figureTop - clear.lowerBound * window)
+            if top < best.top, best.top - top <= 0.25 * window, score(top) >= 0.84 * best.score { return top }
         }
         return best.top
     }
@@ -122,6 +143,53 @@ struct CoverFocus: Codable, Equatable, Sendable {
             guard !overlap.isNull, !overlap.isEmpty else { return nil }
             return (cell, Float(overlap.width * overlap.height / (width * height)))
         }
+    }
+
+    /// The figures cut out from their background, weighted to their upper part, where the head is.
+    /// They count for less when they are only a small part of the cover.
+    private static func figures(_ mask: CVPixelBuffer, eye: [Float], lettering: [Float]) -> (weights: [Float], tops: [CGFloat]) {
+        var figures = [Float](repeating: 0, count: rows * columns)
+        CVPixelBufferLockBaseAddress(mask, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
+        guard CVPixelBufferGetPixelFormatType(mask) == kCVPixelFormatType_OneComponent8,
+              let base = CVPixelBufferGetBaseAddress(mask) else { return (figures, []) }
+        let width = CVPixelBufferGetWidth(mask), height = CVPixelBufferGetHeight(mask)
+        let stride = CVPixelBufferGetBytesPerRow(mask)
+        let pixels = base.assumingMemoryBound(to: UInt8.self)
+
+        // Each pixel holds the number of the figure it belongs to, 0 for the background.
+        var parts: [UInt8: [Float]] = [:]
+        var starts: [UInt8: CGFloat] = [:]
+        for y in 0..<height {
+            for x in 0..<width where pixels[y * stride + x] != 0 {
+                parts[pixels[y * stride + x], default: figures][y * rows / height * columns + x * columns / width] += 1
+                if starts[pixels[y * stride + x]] == nil { starts[pixels[y * stride + x]] = CGFloat(y) / CGFloat(height) }
+            }
+        }
+        let covered = parts.values.reduce(0) { $0 + $1.reduce(0, +) } / Float(width * height)
+        let weight = 0.7 * min(1, covered / 0.04)
+        var tops: [CGFloat] = []
+        for (number, var part) in parts {
+            // One that runs off the top of the cover is a close-up, with no top to show.
+            guard let start = starts[number], start > 0.05 else { continue }
+            let cellSize = Float(width * height) / Float(rows * columns)
+            let pull = part.indices.reduce(0) { $0 + eye[$1] * part[$1] / cellSize }
+            if pull > 0.1 { tops.append(start) }
+            for cell in part.indices { part[cell] *= 1 - 0.9 * lettering[cell] }
+            let size = part.reduce(0, +)
+            guard size > 0 else { continue }
+            // By how much of the figure is above, so a raised sword isn't taken for the head.
+            var above: Float = 0
+            for row in 0..<rows {
+                let cells = row * columns..<(row + 1) * columns
+                let share = part[cells].reduce(0, +) / size
+                let upper = max(0, 1 - (above + share / 2) / 0.9)
+                for cell in cells { figures[cell] += part[cell] / size * upper * pull }
+                above += share
+            }
+        }
+        let total = figures.reduce(0, +)
+        return (total > 0 ? figures.map { $0 / total * weight } : figures, tops.sorted())
     }
 
     private static func grid(_ buffer: CVPixelBuffer) -> [Float]? {

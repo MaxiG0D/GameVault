@@ -5,10 +5,10 @@ import Testing
 
 struct CoverFocusTests {
     /// A cover's reading with everything of interest in one row, out of 36.
-    private func focus(row: Int) throws -> CoverFocus {
+    private func focus(row: Int, figureTops: [Double] = []) throws -> CoverFocus {
         var weights = [Float](repeating: 0, count: 12 * 36)
         for column in 0..<12 { weights[row * 12 + column] = 1 / 12 }
-        let data = try JSONEncoder().encode(["weights": weights])
+        let data = try JSONSerialization.data(withJSONObject: ["weights": weights, "figureTops": figureTops])
         return try JSONDecoder().decode(CoverFocus.self, from: data)
     }
 
@@ -28,6 +28,16 @@ struct CoverFocusTests {
 
     @Test func subjectAtTheTopKeepsTheTop() throws {
         #expect(top(try focus(row: 2)) == 0)
+    }
+
+    @Test func figureTopComesOutFromUnderTheBar() throws {
+        // The weight alone would put the figure's top, at 0.45, under the bar.
+        let focus = try focus(row: 20, figureTops: [0.45])
+        #expect((0.45 - top(focus)) / 0.4 >= 0.249)
+    }
+
+    @Test func farAwayFigureTopIsLeftAlone() throws {
+        #expect(top(try focus(row: 28, figureTops: [0.1])) == top(try focus(row: 28)))
     }
 
     @Test func wholeCoverIsNotMoved() throws {
