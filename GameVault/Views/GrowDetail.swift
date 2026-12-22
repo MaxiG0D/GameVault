@@ -213,6 +213,8 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
             .frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: .topLeading)
             .background { GrowBackdrop(image: backdrop) }
             .clipShape(shape)
+            // Clipping hides what runs past the card but leaves it tappable.
+            .contentShape(shape)
             .overlay { shape.strokeBorder(Color.primary.opacity(0.11), lineWidth: 1) }
             // Gone before the spring's last few points, so nothing lingers around the landed cover.
             .opacity(hasCard ? ramp(progress, 0, 0.3) : ramp(progress, 0.04, 0.45))
@@ -384,6 +386,8 @@ struct GrowDetailOverlay: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onClose)
+                    // Leaves the toolbar its own taps.
+                    .padding(.top, barHeight)
                     .allowsHitTesting(gameID != nil)
 
                 card(for: game)
