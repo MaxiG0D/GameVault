@@ -16,6 +16,16 @@ struct TimelineView: View {
         let entries: [TimelineEntry]
     }
 
+    private enum ListOrder {
+        case date, rating
+    }
+
+    /// What sits left of a game's cover: its day on the time axis, or its place in the ranking.
+    private enum RowMarker {
+        case date(Date, isLast: Bool)
+        case rank(Int)
+    }
+
     private struct MonthBucket: Identifiable {
         let month: Int
         let count: Int
@@ -39,6 +49,7 @@ struct TimelineView: View {
     @State private var selectedGameID: UUID?
     @State private var selectedYear: Int? = Calendar.current.component(.year, from: .now)
     @State private var selectedMonth: Int? = nil
+    @State private var order = ListOrder.date
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
     private var isExpandedCanvas: Bool {
@@ -158,7 +169,7 @@ struct TimelineView: View {
         }
     }
 
-    private func topRatedEntries(from entries: [TimelineEntry]) -> [TimelineEntry] {
+    private func rankedEntries(from entries: [TimelineEntry]) -> [TimelineEntry] {
         entries
             .filter { $0.game.rating != nil }
             .sorted { lhs, rhs in
@@ -170,8 +181,6 @@ struct TimelineView: View {
                 if lCompleted != rCompleted { return lCompleted }
                 return lhs.game.totalPlaytimeSeconds > rhs.game.totalPlaytimeSeconds
             }
-            .prefix(8)
-            .map { $0 }
     }
 
     private func groupedByMonth(from entries: [TimelineEntry]) -> [TimelineMonthSection] {
@@ -201,7 +210,9 @@ struct TimelineView: View {
     var body: some View {
         let years = availableYears
         let entries = timelineEntries
-        let topRated = topRatedEntries(from: entries)
+        let ranked = rankedEntries(from: visibleEntries(from: entries))
+        // Ranking takes at least two rated games.
+        let shownOrder = ranked.count >= 2 ? order : .date
         let horizontalMargin: CGFloat = isExpandedCanvas ? 28 : 20
 
         AdaptiveCanvasBrowser(
@@ -229,16 +240,23 @@ struct TimelineView: View {
                     } else {
                         activityChartSection(entries: entries, years: years)
 
-                        if selectedMonth == nil && topRated.count >= 2 {
-                            highlightsSection(entries: topRated)
-                                .id(selectedYear)
+                        if ranked.count >= 2 {
+                            orderPicker
+                                .padding(.horizontal, horizontalMargin)
                                 .transition(.opacity)
                         }
 
                         // A game can be in several years. If its row survived the switch, the list would keep that row
-                        // still and scroll the page to it, so each year and month gets a list of its own.
-                        timelineSection(entries: entries)
-                            .id([selectedYear, selectedMonth])
+                        // still and scroll the page to it, so each year, month and order gets a list of its own.
+                        Group {
+                            switch shownOrder {
+                            case .date:
+                                timelineSection(entries: entries)
+                            case .rating:
+                                rankedSection(entries: ranked)
+                            }
+                        }
+                            .id([selectedYear, selectedMonth, shownOrder == .rating ? 1 : 0])
                             .transition(.opacity)
                     }
                 }
@@ -547,84 +565,34 @@ struct TimelineView: View {
         }
     }
 
-    private func highlightsSection(entries: [TimelineEntry]) -> some View {
-        let horizontalMargin: CGFloat = isExpandedCanvas ? 28 : 20
-        let coverWidth: CGFloat = isExpandedCanvas ? 96 : 72
-        let coverCornerRadius: CGFloat = isExpandedCanvas ? 10 : 8
-        let coverSpacing: CGFloat = isExpandedCanvas ? 16 : 12
-
-        return VStack(alignment: .leading, spacing: 11) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Top Rated")
-                    .font(isExpandedCanvas ? .title3.weight(.bold) : .headline)
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text("Best of \(selectedYear.map(String.init) ?? "All Time")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+    private var orderPicker: some View {
+        Picker("Order", selection: Binding(
+            get: { order },
+            set: { newOrder in
+                withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) { order = newOrder }
             }
-            .padding(.horizontal, horizontalMargin)
+        )) {
+            Text("By Date").tag(ListOrder.date)
+            Text("By Rating").tag(ListOrder.rating)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: isExpandedCanvas ? 320 : .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, isExpandedCanvas ? 12 : 6)
+        .padding(.bottom, 10)
+    }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: coverSpacing) {
-                    ForEach(entries) { entry in
-                        let isSelected = isInspected(entry.game)
-                        Button {
-                            selectGame(entry.game.id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                CoverPosterView(
-                                    title: entry.game.title,
-                                    urlString: entry.game.coverURLString,
-                                    width: coverWidth,
-                                    cornerRadius: coverCornerRadius,
-                                    elevation: .subtle
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: coverCornerRadius, style: .continuous)
-                                        .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
-                                        .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: isSelected)
-                                )
-                                .gvGrowSource(entry.game.id, .cover)
-
-                                Text(entry.game.title)
-                                    .font((isExpandedCanvas ? Font.caption : Font.caption2).weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(3)
-                                    .multilineTextAlignment(.leading)
-
-                                if let rating = entry.game.rating {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "star.fill")
-                                            .font(.system(size: 8.5))
-                                            .foregroundStyle(Color.gvStar)
-                                        Text("\(rating)/10")
-                                            .font(.caption2.weight(.semibold))
-                                            .monospacedDigit()
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .frame(width: coverWidth, alignment: .leading)
-                        }
-                        .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
-                    }
-                }
-                .padding(.horizontal, horizontalMargin)
-            }
-            .mask {
-                // Fade the shelf's trailing edge so a partial cover reads as "more", not as a clipping bug.
-                HStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: horizontalMargin * 1.5)
-                }
-                .padding(.vertical, -12)
+    private func rankedSection(entries: [TimelineEntry]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                timelineEventRow(game: entry.game, marker: .rank(index + 1))
             }
         }
-        .padding(.top, isExpandedCanvas ? 14 : 10)
-        .padding(.bottom, isExpandedCanvas ? 18 : 12)
+        .padding(.leading, isExpandedCanvas ? 24 : 16)
+        .padding(.trailing, isExpandedCanvas ? 28 : 20)
+        .padding(.top, 6)
+        .padding(.bottom, 32)
     }
 
     private func timelineSection(entries: [TimelineEntry]) -> some View {
@@ -642,8 +610,7 @@ struct TimelineView: View {
                 ForEach(section.entries) { entry in
                     timelineEventRow(
                         game: entry.game,
-                        date: entry.date,
-                        isVeryLastEntry: section.id == lastSectionID && entry.id == lastEntryID
+                        marker: .date(entry.date, isLast: section.id == lastSectionID && entry.id == lastEntryID)
                     )
                 }
             }
@@ -703,10 +670,8 @@ struct TimelineView: View {
         }
     }
 
-    private func timelineEventRow(game: GameEntry, date: Date, isVeryLastEntry: Bool) -> some View {
+    private func timelineEventRow(game: GameEntry, marker: RowMarker) -> some View {
         let isSelected = isInspected(game)
-        let dayNumber = Calendar.current.component(.day, from: date)
-        let monthAbbrev = date.formatted(.dateTime.month(.abbreviated)).uppercased()
         let meta = rowMeta(for: game)
         let trimmedReview = game.reviewText.trimmingCharacters(in: .whitespacesAndNewlines)
         let motionReduced = reduceMotion
@@ -714,26 +679,18 @@ struct TimelineView: View {
         let coverCornerRadius: CGFloat = isExpandedCanvas ? 8 : 7
 
         return HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .trailing, spacing: 0) {
-                Text("\(dayNumber)")
-                    .font(.subheadline.weight(.bold))
+            switch marker {
+            case .date(let date, _):
+                dateMarker(date: date, status: game.status, isSelected: isSelected)
+            case .rank(let rank):
+                Text("\(rank)")
+                    .font(.title3.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(.primary)
-                Text(monthAbbrev)
-                    .font(.system(size: 9, weight: .semibold))
-                    .tracking(0.4)
-                    .foregroundStyle(.secondary)
+                    .frame(width: 56)
+                    .padding(.top, 14)
+                    .accessibilityLabel("Number \(rank), \(game.status.displayName)")
             }
-            .frame(width: 34, alignment: .trailing)
-            .padding(.top, 14)
-
-            statusNode(for: game.status)
-                .accessibilityElement()
-                .accessibilityLabel(game.status.displayName)
-                .scaleEffect(isSelected && !reduceMotion ? 1.2 : 1.0)
-                .animation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion), value: isSelected)
-                .frame(width: 22)
-                .padding(.top, 19)
 
             HStack(alignment: .top, spacing: 11) {
                 CoverPosterView(
@@ -834,14 +791,40 @@ struct TimelineView: View {
             }
         }
         .background(alignment: .leading) {
-            VStack(spacing: 0) {
-                Color.gvSeparator.opacity(0.55)
-                    .frame(width: 2, height: 26)
-                (isVeryLastEntry ? Color.clear : Color.gvSeparator.opacity(0.55))
-                    .frame(width: 2)
+            if case .date(_, let isLast) = marker {
+                VStack(spacing: 0) {
+                    Color.gvSeparator.opacity(0.55)
+                        .frame(width: 2, height: 26)
+                    (isLast ? Color.clear : Color.gvSeparator.opacity(0.55))
+                        .frame(width: 2)
+                }
+                .padding(.leading, 44)
             }
-            .padding(.leading, 44)
         }
+    }
+
+    @ViewBuilder
+    private func dateMarker(date: Date, status: GameStatus, isSelected: Bool) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text("\(Calendar.current.component(.day, from: date))")
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+            Text(date.formatted(.dateTime.month(.abbreviated)).uppercased())
+                .font(.system(size: 9, weight: .semibold))
+                .tracking(0.4)
+                .foregroundStyle(.secondary)
+        }
+        .frame(width: 34, alignment: .trailing)
+        .padding(.top, 14)
+
+        statusNode(for: status)
+            .accessibilityElement()
+            .accessibilityLabel(status.displayName)
+            .scaleEffect(isSelected && !reduceMotion ? 1.2 : 1.0)
+            .animation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion), value: isSelected)
+            .frame(width: 22)
+            .padding(.top, 19)
     }
 
     private func statusNode(for status: GameStatus) -> some View {
