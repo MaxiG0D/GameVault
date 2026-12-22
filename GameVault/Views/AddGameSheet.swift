@@ -101,11 +101,13 @@ struct AddGameSheet: View {
     #if os(iOS)
     /// Wide enough for a full-height cover beside the controls. The system trims it to the screen.
     /// iPhone needs `SheetWidthFollowsSizing` too.
-    private struct WideSizing: PresentationSizing {
+    struct WideSizing: PresentationSizing {
         let isPad: Bool
+        var width: CGFloat = 780
+        var padHeight: CGFloat = 660
 
         func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
-            ProposedViewSize(width: 780, height: isPad ? 660 : .infinity)
+            ProposedViewSize(width: width, height: isPad ? padHeight : .infinity)
         }
     }
     #endif
@@ -1248,7 +1250,7 @@ private struct Rise: ViewModifier {
 }
 
 /// How much to veil a cover so text over it stays readable, and how far to push its color.
-private struct CoverTone: Equatable {
+struct CoverTone: Equatable {
     var darkScrim = 0.5
     var lightScrim = 0.5
     var saturation = 1.7
@@ -1284,9 +1286,11 @@ private struct CoverTone: Equatable {
     }
 }
 
-private struct ChosenBackdrop: View {
+struct ChosenBackdrop: View {
     let image: Image
     let tone: CoverTone
+    /// For a sheet that shows the art itself above the blur: more color in light mode, less in dark.
+    var continuesArt = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -1301,7 +1305,9 @@ private struct ChosenBackdrop: View {
                 .frame(width: width, height: height)
                 .blur(radius: 32, opaque: true)
                 // Light washes gold and orange into cream, so it keeps only a hint of color.
-                .saturation(colorScheme == .dark ? tone.saturation : 0.3)
+                .saturation(colorScheme == .dark ? tone.saturation * (continuesArt ? 0.5 : 1) : continuesArt ? tone.saturation * 0.4 : 0.3)
+                // Turns what is left of sand and skin to mauve.
+                .colorMultiply(continuesArt && colorScheme == .light ? Color(red: 0.86, green: 0.90, blue: 1) : .white)
                 // Three quarters down the cover: art, not logo.
                 .offset(x: (size.width - width) / 2, y: (size.height - height) * 0.72)
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -1325,7 +1331,7 @@ private struct ChosenBackdrop: View {
 }
 
 /// Scrolls only when the content does not fit. While hours are typed it stays at the end, so Add is above the keyboard too.
-private struct ChosenScroll: ViewModifier {
+struct ChosenScroll: ViewModifier {
     let isTyping: Bool
     @State private var position = ScrollPosition()
 
@@ -1613,7 +1619,7 @@ struct AddCornerButton: View {
 
 #if os(iOS)
 /// An iPhone sheet touches the bottom edge and there ignores its proposed width, unless its controller is told to follow it.
-private struct SheetWidthFollowsSizing: UIViewControllerRepresentable {
+struct SheetWidthFollowsSizing: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ controller: Controller, context: Context) {}
 
