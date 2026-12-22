@@ -376,6 +376,10 @@ struct GameDetailView: View {
                     .padding(.top, 1)
             }
 
+            if grow == nil {
+                Spacer(minLength: 0)
+            }
+
             HStack(spacing: isExpandedLayout ? 10 : 8) {
                 statusMenu
 
@@ -388,6 +392,8 @@ struct GameDetailView: View {
             .padding(.top, isExpandedLayout ? 10 : 8)
         }
         .padding(.top, isExpandedLayout ? 6 : 4)
+        // Beside the small cover, the buttons sit level with its bottom edge.
+        .frame(minHeight: grow == nil ? (isExpandedLayout ? 204 : 147) : nil, alignment: .top)
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: game.igdbId) {
             guard let id = game.igdbId else { return }
