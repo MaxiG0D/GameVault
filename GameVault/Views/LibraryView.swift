@@ -18,6 +18,7 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var searchWaits = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
@@ -110,20 +111,9 @@ struct LibraryView: View {
             .background(Color.gvBackground)
             .onChange(of: coordinator.landingGameID, initial: true) { _, _ in revealLandingGame() }
             .gvTabTitle("Library")
-            .searchable(text: $searchText, prompt: "Search games")
             .toolbar {
                 #if os(iOS)
-                ToolbarItem(placement: .topBarLeading) {
-                    sortAndLayoutMenu
-                }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button {
-                        coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Add Game")
-                }
+                libraryToolbarItems
                 #else
                 ToolbarItemGroup(placement: .primaryAction) {
                     sortAndLayoutMenu
@@ -137,8 +127,46 @@ struct LibraryView: View {
                 }
                 #endif
             }
+            #if os(iOS)
+            // The search field arrives after the buttons. Set up together, unfolding the Duo drops the buttons.
+            .background {
+                if !isExpandedCanvas || !searchWaits {
+                    Color.clear
+                        // The closed Duo hides an automatically placed search field.
+                        .searchable(text: $searchText, placement: isExpandedCanvas ? .automatic : .navigationBarDrawer(displayMode: .always), prompt: "Search games")
+                }
+            }
+            .task(id: isExpandedCanvas) {
+                // Only an unfold waits. Opening the Library shows the field at once.
+                if !isExpandedCanvas {
+                    searchWaits = true
+                } else if searchWaits {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    searchWaits = false
+                }
+            }
+            #else
+            .searchable(text: $searchText, prompt: "Search games")
+            #endif
         }
     }
+
+    #if os(iOS)
+    @ToolbarContentBuilder
+    private var libraryToolbarItems: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            sortAndLayoutMenu
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                coordinator.openAddGame(defaultStatus: statusFilter ?? .queued)
+            } label: {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel("Add Game")
+        }
+    }
+    #endif
 
     private func selectGame(_ id: UUID) {
         if isExpandedCanvas {
@@ -433,7 +461,7 @@ struct LibraryView: View {
                             Text(game.title)
                                 .font((isExpandedCanvas ? Font.subheadline : Font.footnote).weight(.semibold))
                                 .foregroundStyle(.primary)
-                                .lineLimit(isExpandedCanvas ? 2 : 1)
+                                .lineLimit(2)
                                 .multilineTextAlignment(.leading)
 
                             HStack(spacing: 4) {

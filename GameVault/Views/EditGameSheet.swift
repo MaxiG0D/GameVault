@@ -107,13 +107,25 @@ struct EditGameSheet: View {
                 }
 
                 Section("Game") {
-                    TextField("Title", text: $title)
-                    TextField("Developer", text: $developer)
-                    TextField("Genres", text: $genres)
-                    TextField("Release Year", text: $releaseYearText)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
+                    LabeledContent("Title") {
+                        TextField("Title", text: $title)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Developer") {
+                        TextField("Developer", text: $developer)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Genres") {
+                        TextField("Genres", text: $genres)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Release Year") {
+                        TextField("Release Year", text: $releaseYearText)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                    }
                     Toggle("Track Release Date", isOn: $hasReleaseDate)
                     if hasReleaseDate {
                         DatePicker("Release Date", selection: $releaseDate, displayedComponents: .date)
@@ -121,16 +133,22 @@ struct EditGameSheet: View {
                 }
 
                 Section("Media & Estimate") {
-                    TextField("Cover Image URL", text: $coverURLText)
-                        #if os(iOS)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        #endif
-                    TextField("Custom Time to Beat (Hours)", text: $ttbHoursText)
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
+                    LabeledContent("Cover URL") {
+                        TextField("https://", text: $coverURLText)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            #endif
+                    }
+                    LabeledContent("Hours to Beat") {
+                        TextField("Automatic", text: $ttbHoursText)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                    }
                 }
 
                 Section("About") {

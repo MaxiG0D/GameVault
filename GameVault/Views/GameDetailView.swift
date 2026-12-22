@@ -316,7 +316,14 @@ struct GameDetailView: View {
                     showingDeleteConfirm = true
                 }
             } label: {
-                Image(systemName: "ellipsis")
+                if grow != nil {
+                    // The icon alone takes taps only on its three dots, not the whole circle drawn around it.
+                    Image(systemName: "ellipsis")
+                        .frame(width: 36, height: 36)
+                        .contentShape(Circle())
+                } else {
+                    Image(systemName: "ellipsis")
+                }
             }
             .menuIndicator(.hidden)
             .accessibilityLabel("Game Options")
@@ -679,6 +686,11 @@ struct GameDetailView: View {
         .contentShape(Rectangle())
     }
 
+    /// The wide card over cover art, where tinted text on a tinted fill looks disabled.
+    private var isOnDarkCard: Bool {
+        grow != nil && colorScheme == .dark
+    }
+
     private var actionStrip: some View {
         VStack(spacing: 0) {
             HStack {
@@ -691,14 +703,16 @@ struct GameDetailView: View {
                         Text("Log Session")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(isOnDarkCard ? Color.white : Color.accentColor)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .frame(minHeight: 38)
                     .background(
-                        (usesFrostedLowerCards && colorScheme == .light)
-                            ? Color.white.opacity(0.78)
-                            : Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.11),
+                        isOnDarkCard
+                            ? Color.accentColor
+                            : (usesFrostedLowerCards && colorScheme == .light)
+                                ? Color.white.opacity(0.78)
+                                : Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.11),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                     )
                     .overlay(

@@ -300,7 +300,7 @@ struct PlayingView: View {
                             Text(game.title)
                                 .font((isExpandedCanvas ? Font.subheadline : Font.caption).weight(isExpandedCanvas ? .semibold : .medium))
                                 .foregroundStyle(.primary)
-                                .lineLimit(isExpandedCanvas ? 2 : 1)
+                                .lineLimit(2)
                                 .multilineTextAlignment(.leading)
 
                             Text(queueMetaLabel(for: game))
@@ -376,7 +376,7 @@ struct PlayingView: View {
                             Text(game.title)
                                 .font((isExpandedCanvas ? Font.subheadline : Font.caption).weight(isExpandedCanvas ? .semibold : .medium))
                                 .foregroundStyle(.primary)
-                                .lineLimit(isExpandedCanvas ? 2 : 1)
+                                .lineLimit(2)
                                 .multilineTextAlignment(.leading)
 
                             HStack(spacing: 4) {
@@ -767,7 +767,7 @@ private struct HeroGameSection: View {
                     heroQuickButton(label: "+1h", seconds: 60 * 60, isExpanded: false)
 
                     Button(action: onOpenLogSheet) {
-                        Text("Log…")
+                        Text("Log")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(usesArtCard ? Color.white : Color.accentColor)
                             .padding(.horizontal, 12)

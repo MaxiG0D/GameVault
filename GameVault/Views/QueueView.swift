@@ -430,7 +430,7 @@ struct QueueView: View {
             Text(game.title)
                 .font((isExpandedCanvas ? Font.subheadline : Font.footnote).weight(.semibold))
                 .foregroundStyle(.primary)
-                .lineLimit(isExpandedCanvas ? 2 : 1)
+                .lineLimit(2)
                 .multilineTextAlignment(.leading)
 
             Text(gridSubtitle(for: game))
@@ -530,7 +530,7 @@ struct QueueView: View {
                 Text(game.title)
                     .font((isExpandedCanvas ? Font.subheadline : Font.footnote).weight(.semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(isExpandedCanvas ? 2 : 1)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 Text(gridSubtitle(for: game))
