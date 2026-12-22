@@ -9,6 +9,7 @@ struct RootView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.colorScheme) private var colorScheme
     @Query private var allGames: [GameEntry]
     #if os(iOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -80,6 +81,22 @@ struct RootView: View {
 
         mainContent
             .background(Color.gvBackground)
+        #if os(macOS)
+        .toolbarVisibility(coordinator.playingTrailers.isEmpty ? .automatic : .hidden, for: .windowToolbar)
+        .overlay {
+            TrailerPlayerView(trailers: coordinator.playingTrailers, pageColorScheme: colorScheme) { coordinator.playingTrailers = [] }
+        }
+        #else
+        .fullScreenCover(isPresented: trailerIsPresented) {
+            TrailerPlayerView(trailers: coordinator.playingTrailers, pageColorScheme: colorScheme, onClosed: closeTrailer)
+                .presentationBackground(.clear)
+        }
+        // The player fades itself in and out.
+        .transaction(value: coordinator.playingTrailers.isEmpty) { $0.disablesAnimations = true }
+        #endif
+        .task(id: igdbIDs) {
+            await TrailerStore.shared.refresh(igdbIDs)
+        }
         .task {
             drainPendingMacOpenURLs()
             SampleDataSeeder.pruneSampleGamesIfRealLibraryPresent(in: modelContext)
@@ -186,6 +203,25 @@ struct RootView: View {
             Text(coordinator.importErrorMessage ?? "")
         }
     }
+
+    private var igdbIDs: [Int] {
+        allGames.compactMap(\.igdbId).sorted()
+    }
+
+    #if os(iOS)
+    private var trailerIsPresented: Binding<Bool> {
+        Binding(
+            get: { !coordinator.playingTrailers.isEmpty },
+            set: { if !$0 { closeTrailer() } }
+        )
+    }
+
+    private func closeTrailer() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { coordinator.playingTrailers = [] }
+    }
+    #endif
 
     private func landAddedGame() {
         guard let id = coordinator.pendingLandingID else { return }

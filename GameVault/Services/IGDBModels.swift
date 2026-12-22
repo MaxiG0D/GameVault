@@ -300,6 +300,27 @@ struct IGDBGameDTO: Decodable, Sendable {
     }
 }
 
+struct IGDBVideosDTO: Decodable, Sendable {
+    struct VideoDTO: Decodable, Sendable {
+        let name: String?
+        let videoID: String?
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case videoID = "video_id"
+        }
+    }
+
+    let id: Int
+    let videos: [VideoDTO]?
+
+    var trailers: [GameTrailer] {
+        (videos ?? []).compactMap { video in
+            video.videoID.map { GameTrailer(id: $0, name: video.name ?? "") }
+        }
+    }
+}
+
 struct IGDBTimeToBeatDTO: Decodable, Sendable {
     let gameID: Int
     let hastily: Int?

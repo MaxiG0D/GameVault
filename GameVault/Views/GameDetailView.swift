@@ -369,56 +369,113 @@ struct GameDetailView: View {
                     .padding(.top, 1)
             }
 
-            Menu {
-                ForEach(GameStatus.allCases) { status in
-                    Button {
-                        let allGames = (try? modelContext.fetch(FetchDescriptor<GameEntry>())) ?? []
-                        let nextOrder = (allGames.filter { $0.status == .queued }.map(\.queueOrder).max() ?? -1) + 1
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            game.transitionStatus(to: status, nextQueueOrder: nextOrder)
-                            try? modelContext.save()
-                        }
-                        SharedModelContainer.reloadWidgets()
-                    } label: {
-                        Label(status.displayName, systemImage: status == game.status ? "checkmark" : status.systemImage)
-                    }
+            HStack(spacing: isExpandedLayout ? 10 : 8) {
+                statusMenu
+
+                if !game.trailers.isEmpty {
+                    trailerButton
+                        .transition(.opacity)
                 }
-            } label: {
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(usesHeroBanner ? game.status.bannerDotColor : game.status.tintColor)
-                        .frame(width: 7.5, height: 7.5)
-                    Text(game.status.displayName)
-                        .font(isExpandedLayout ? .callout.weight(.semibold) : .subheadline.weight(.semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: isExpandedLayout ? 11 : 10.5, weight: .semibold))
-                        .opacity(0.78)
-                }
-                .foregroundStyle(usesHeroBanner ? Color.white : game.status.tintColor)
-                .padding(.horizontal, isExpandedLayout ? 15 : 14)
-                .padding(.vertical, isExpandedLayout ? 9 : 8.5)
-                .frame(minHeight: 36)
-                .background(
-                    usesHeroBanner
-                        ? Color.black.opacity(0.42)
-                        : game.status.tintColor.opacity(colorScheme == .dark ? 0.18 : 0.12),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(
-                            usesHeroBanner
-                                ? Color.white.opacity(0.28)
-                                : game.status.tintColor.opacity(0.32),
-                            lineWidth: 0.5
-                        )
-                )
             }
-            .buttonStyle(.plain)
+            .animation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion), value: game.trailers.isEmpty)
             .padding(.top, isExpandedLayout ? 10 : 8)
         }
         .padding(.top, isExpandedLayout ? 6 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: game.igdbId) {
+            guard let id = game.igdbId else { return }
+            await TrailerStore.shared.refresh([id])
+            // So the player opens with its pictures and titles in place.
+            let (trailers, name) = (game.trailers, game.title)
+            async let titles: Void = TrailerStore.shared.refreshTitles(trailers, game: name)
+            await withTaskGroup { group in
+                for trailer in trailers {
+                    group.addTask { await trailer.loadThumbnail() }
+                }
+            }
+            await titles
+        }
+    }
+
+    private var trailerButton: some View {
+        Button {
+            coordinator.playingTrailers = game.trailers
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: isExpandedLayout ? 11 : 10.5))
+                Text("Trailer")
+                    .font(isExpandedLayout ? .callout.weight(.semibold) : .subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(usesHeroBanner ? Color.white : Color.primary)
+            .padding(.horizontal, isExpandedLayout ? 15 : 11)
+            .padding(.vertical, isExpandedLayout ? 9 : 8.5)
+            .frame(minHeight: 36)
+            .background(
+                usesHeroBanner ? Color.black.opacity(0.42) : Color.primary.opacity(0.07),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(usesHeroBanner ? Color.white.opacity(0.28) : Color.primary.opacity(0.14), lineWidth: 0.5)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(TactileButtonStyle())
+        .accessibilityLabel("Play Trailer")
+    }
+
+    private var statusMenu: some View {
+        Menu {
+            ForEach(GameStatus.allCases) { status in
+                Button {
+                    let allGames = (try? modelContext.fetch(FetchDescriptor<GameEntry>())) ?? []
+                    let nextOrder = (allGames.filter { $0.status == .queued }.map(\.queueOrder).max() ?? -1) + 1
+                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                        game.transitionStatus(to: status, nextQueueOrder: nextOrder)
+                        try? modelContext.save()
+                    }
+                    SharedModelContainer.reloadWidgets()
+                } label: {
+                    Label(status.displayName, systemImage: status == game.status ? "checkmark" : status.systemImage)
+                }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(usesHeroBanner ? game.status.bannerDotColor : game.status.tintColor)
+                    .frame(width: 7.5, height: 7.5)
+                Text(game.status.displayName)
+                    .font(isExpandedLayout ? .callout.weight(.semibold) : .subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: isExpandedLayout ? 11 : 10.5, weight: .semibold))
+                    .opacity(0.78)
+            }
+            .foregroundStyle(usesHeroBanner ? Color.white : game.status.tintColor)
+            .padding(.horizontal, isExpandedLayout ? 15 : 11)
+            .padding(.vertical, isExpandedLayout ? 9 : 8.5)
+            .frame(minHeight: 36)
+            .background(
+                usesHeroBanner
+                    ? Color.black.opacity(0.42)
+                    : game.status.tintColor.opacity(colorScheme == .dark ? 0.18 : 0.12),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        usesHeroBanner
+                            ? Color.white.opacity(0.28)
+                            : game.status.tintColor.opacity(0.32),
+                        lineWidth: 0.5
+                    )
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -499,6 +556,8 @@ struct GameDetailView: View {
             .buttonStyle(.plain)
             .background(.black.opacity(0.32), in: Circle())
             .keyboardShortcut(.cancelAction)
+            // Escape closes the trailer first.
+            .disabled(!coordinator.playingTrailers.isEmpty)
             .accessibilityLabel("Close Details")
         }
         .font(.system(size: 14, weight: .semibold))

@@ -44,6 +44,8 @@ final class AppCoordinator {
     var showingSettings = false
     var logSessionTargetID: UUID?
     var editingGameID: UUID?
+    /// The trailers on screen, best first. Empty when the player is closed.
+    var playingTrailers: [GameTrailer] = []
     var defaultAddStatus: GameStatus = .queued
     var pendingImportPreview: GameTrackImportPreview?
     var showingGameTrackFileImporter = false

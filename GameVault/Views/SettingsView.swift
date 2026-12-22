@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
 
+    @AppStorage(TrailerSettings.showsTitlesKey) private var showsTrailerTitles = true
     @State private var showingClearConfirm = false
     @State private var showingImporter = false
     @State private var importPreview: GameTrackImportPreview?
@@ -135,6 +136,10 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+
+            Section("Trailers") {
+                Toggle("Show Titles", isOn: $showsTrailerTitles)
             }
 
             Section("App Icon") {
