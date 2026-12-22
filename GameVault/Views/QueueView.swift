@@ -93,11 +93,11 @@ struct QueueView: View {
     private var queueListSections: [QueueListSection] {
         let queuedGames = queuedGames
         let upcomingGames = upcomingGames
-        let showsReorder = queuedGames.count > 1
+        let canReorder = queuedGames.count > 1
         let ready = queuedGames.enumerated().map { index, game in
-            rowSnapshot(for: game, rank: index + 1, showsReorder: showsReorder)
+            rowSnapshot(for: game, rank: index + 1, canReorder: canReorder)
         }
-        let upcoming = upcomingGames.map { rowSnapshot(for: $0, rank: nil, showsReorder: false) }
+        let upcoming = upcomingGames.map { rowSnapshot(for: $0, rank: nil, canReorder: false) }
         return [
             QueueListSection(kind: .ready, detail: summaryText(for: queuedGames), isCollapsed: isReadyCollapsed, rows: ready),
             QueueListSection(kind: .comingSoon, detail: countText(upcomingGames.count), isCollapsed: isComingSoonCollapsed, rows: upcoming)
@@ -116,7 +116,7 @@ struct QueueView: View {
         }
     }
 
-    private func rowSnapshot(for game: GameEntry, rank: Int?, showsReorder: Bool) -> QueueRowSnapshot {
+    private func rowSnapshot(for game: GameEntry, rank: Int?, canReorder: Bool) -> QueueRowSnapshot {
         QueueRowSnapshot(
             id: game.id,
             rank: rank,
@@ -126,7 +126,7 @@ struct QueueView: View {
             rightLabel: rowRightLabel(for: game),
             coverURLString: game.coverURLString,
             isSelected: isInspected(game.id),
-            showsReorderControl: showsReorder
+            canReorder: canReorder
         )
     }
 
@@ -820,7 +820,7 @@ struct QueueView: View {
         let countLabel = countText(readyGames.count)
         let totalSeconds = readyGames.compactMap(\.effectiveTTBSeconds).reduce(0, +)
         if totalSeconds > 0 {
-            return "\(countLabel) · \(DurationFormatter.estimatedHours(seconds: totalSeconds)) estimated"
+            return "\(countLabel) · \(DurationFormatter.estimatedHours(seconds: totalSeconds))"
         }
         return countLabel
     }
@@ -1137,7 +1137,7 @@ private struct QueueRowSnapshot: Identifiable, Equatable {
     let rightLabel: String
     let coverURLString: String?
     let isSelected: Bool
-    let showsReorderControl: Bool
+    let canReorder: Bool
 
     func withRank(_ newRank: Int) -> QueueRowSnapshot {
         QueueRowSnapshot(
@@ -1149,7 +1149,7 @@ private struct QueueRowSnapshot: Identifiable, Equatable {
             rightLabel: rightLabel,
             coverURLString: coverURLString,
             isSelected: isSelected,
-            showsReorderControl: showsReorderControl
+            canReorder: canReorder
         )
     }
 }
@@ -1174,12 +1174,13 @@ private struct QueueRankLabel: View {
 }
 
 private struct QueueRowContent: View {
-    @Environment(\.colorScheme) private var colorScheme
+    static let coverWidth: CGFloat = 56
+    static let liftInset: CGFloat = 8
+    static let liftCornerRadius: CGFloat = 12
+
     let row: QueueRowSnapshot
 
     var body: some View {
-        let isUpNext = row.rank == 1
-
         HStack(spacing: 12) {
             if let rank = row.rank {
                 QueueRankLabel(rank: rank)
@@ -1187,42 +1188,28 @@ private struct QueueRowContent: View {
                 QueueReleaseDayLabel(date: row.releaseDate)
             }
 
-            CoverPosterView(title: row.title, urlString: row.coverURLString, width: 48, cornerRadius: 6)
+            CoverPosterView(title: row.title, urlString: row.coverURLString, width: Self.coverWidth, cornerRadius: 7)
 
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(row.title)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                Text(row.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
 
-                    if isUpNext {
-                        Text("UP NEXT")
-                            .font(.system(size: 9, weight: .bold))
-                            .tracking(0.5)
-                            .foregroundStyle(GameStatus.queued.tintColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                GameStatus.queued.tintColor.opacity(colorScheme == .dark ? 0.20 : 0.12),
-                                in: Capsule()
-                            )
-                    }
-                }
-
-                Text(row.subtitle)
+                Text(details)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text(row.rightLabel)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .fixedSize()
         }
+    }
+
+    private var details: String {
+        [row.rightLabel, row.subtitle]
+            .filter { !$0.isEmpty && $0 != "—" }
+            .joined(separator: " · ")
     }
 }
 
@@ -1277,7 +1264,7 @@ private struct QueueCollectionView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UICollectionViewDelegate {
+    final class Coordinator: NSObject, UICollectionViewDelegate, UICollectionViewDragDelegate, UICollectionViewDropDelegate {
         var darkTheme: DarkTheme = .charcoal
         var onSelect: ((UUID) -> Void)?
         var onReorder: (([UUID]) -> Void)?
@@ -1304,7 +1291,7 @@ private struct QueueCollectionView: UIViewRepresentable {
             listConfig.itemSeparatorHandler = { [weak self] indexPath, sectionConfig in
                 var config = sectionConfig
                 config.topSeparatorVisibility = .hidden
-                config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 118, bottom: 0, trailing: 0)
+                config.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 74 + QueueRowContent.coverWidth, bottom: 0, trailing: 0)
                 let sections = self?.sections ?? []
                 let count = sections.indices.contains(indexPath.section) ? sections[indexPath.section].rows.count : 0
                 config.bottomSeparatorVisibility = (indexPath.item == count - 1) ? .hidden : .visible
@@ -1351,6 +1338,10 @@ private struct QueueCollectionView: UIViewRepresentable {
             collectionView.contentInsetAdjustmentBehavior = .always
             collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: 24, right: 0)
             collectionView.delegate = self
+            // Hold a row and drag it to reorder; holding still opens its menu.
+            collectionView.dragInteractionEnabled = true
+            collectionView.dragDelegate = self
+            collectionView.dropDelegate = self
             self.collectionView = collectionView
 
             let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, UUID> { [weak self] cell, _, id in
@@ -1359,35 +1350,25 @@ private struct QueueCollectionView: UIViewRepresentable {
                 cell.contentConfiguration = UIHostingConfiguration {
                     QueueRowContent(row: row)
                 }
-                .margins(.top, 10)
-                .margins(.bottom, 10)
+                .margins(.vertical, 4)
                 .margins(.leading, 20)
-                .margins(.trailing, 8)
+                .margins(.trailing, 12)
                 .background(.clear)
 
                 cell.configurationUpdateHandler = { [weak self] cell, state in
                     guard let listCell = cell as? UICollectionViewListCell else { return }
                     var bg = UIBackgroundConfiguration.clear()
-                    if state.cellDragState == .lifting || state.cellDragState == .dragging {
+                    if state.isHighlighted || self?.rowsByID[id]?.isSelected == true {
                         bg.backgroundColor = self?.darkTheme.secondaryUIColor ?? .secondarySystemBackground
-                        bg.cornerRadius = 10
-                    } else if state.isHighlighted || self?.rowsByID[id]?.isSelected == true {
-                        bg.backgroundColor = self?.darkTheme.secondaryUIColor ?? .secondarySystemBackground
+                        // The drag preview brings its own background. Same shape here, so a row doesn't change outline when it lifts.
+                        bg.cornerRadius = QueueRowContent.liftCornerRadius
+                        bg.backgroundInsets = NSDirectionalEdgeInsets(
+                            top: 0, leading: QueueRowContent.liftInset, bottom: 0, trailing: QueueRowContent.liftInset
+                        )
                     }
                     listCell.backgroundConfiguration = bg
                 }
                 cell.setNeedsUpdateConfiguration()
-
-                if row.showsReorderControl {
-                    cell.accessories = [
-                        .reorder(
-                            displayed: .always,
-                            options: UICellAccessory.ReorderOptions(showsVerticalSeparator: false)
-                        )
-                    ]
-                } else {
-                    cell.accessories = []
-                }
             }
 
             let headerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
@@ -1404,40 +1385,6 @@ private struct QueueCollectionView: UIViewRepresentable {
             dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
                 guard kind == UICollectionView.elementKindSectionHeader else { return nil }
                 return collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
-            }
-
-            dataSource.reorderingHandlers.canReorderItem = { [weak self] id in
-                self?.rowsByID[id]?.showsReorderControl == true
-            }
-
-            dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
-                let final = transaction.finalSnapshot
-                guard final.sectionIdentifiers.contains(QueueSectionKind.ready.rawValue) else { return }
-                let newIDs = final.itemIdentifiers(inSection: QueueSectionKind.ready.rawValue)
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    var changedRankIDs: [UUID] = []
-                    var updatedRows = self.rowsByID
-                    for (index, id) in newIDs.enumerated() {
-                        guard let existing = updatedRows[id] else { continue }
-                        let newRank = index + 1
-                        if existing.rank != newRank {
-                            updatedRows[id] = existing.withRank(newRank)
-                            changedRankIDs.append(id)
-                        }
-                    }
-                    self.orderedIDs = newIDs + self.orderedIDs.filter { !newIDs.contains($0) }
-                    self.rowsByID = updatedRows
-                    if !changedRankIDs.isEmpty {
-                        var rankSnapshot = self.dataSource.snapshot()
-                        let validChanged = changedRankIDs.filter { rankSnapshot.indexOfItem($0) != nil }
-                        if !validChanged.isEmpty {
-                            rankSnapshot.reconfigureItems(validChanged)
-                            self.dataSource.apply(rankSnapshot, animatingDifferences: false)
-                        }
-                    }
-                    self.onReorder?(newIDs)
-                }
             }
 
             return collectionView
@@ -1531,16 +1478,99 @@ private struct QueueCollectionView: UIViewRepresentable {
             }
         }
 
+        // MARK: Reordering
+
+        func collectionView(
+            _ collectionView: UICollectionView,
+            itemsForBeginning session: UIDragSession,
+            at indexPath: IndexPath
+        ) -> [UIDragItem] {
+            guard let id = dataSource.itemIdentifier(for: indexPath), rowsByID[id]?.canReorder == true else { return [] }
+            let item = UIDragItem(itemProvider: NSItemProvider(object: id.uuidString as NSString))
+            item.localObject = id
+            session.localContext = id
+            return [item]
+        }
+
+        func collectionView(_ collectionView: UICollectionView, dragSessionIsRestrictedToDraggingApplication session: UIDragSession) -> Bool {
+            true
+        }
+
+        func collectionView(_ collectionView: UICollectionView, dragPreviewParametersForItemAt indexPath: IndexPath) -> UIDragPreviewParameters? {
+            previewParameters(at: indexPath)
+        }
+
+        func collectionView(_ collectionView: UICollectionView, dropPreviewParametersForItemAt indexPath: IndexPath) -> UIDragPreviewParameters? {
+            previewParameters(at: indexPath)
+        }
+
+        private func previewParameters(at indexPath: IndexPath) -> UIDragPreviewParameters? {
+            guard let cell = collectionView.cellForItem(at: indexPath) else { return nil }
+            let parameters = UIDragPreviewParameters()
+            parameters.backgroundColor = darkTheme.secondaryUIColor
+            parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds.insetBy(dx: QueueRowContent.liftInset, dy: 0), cornerRadius: QueueRowContent.liftCornerRadius)
+            return parameters
+        }
+
+        func collectionView(_ collectionView: UICollectionView, canHandle session: UIDropSession) -> Bool {
+            session.localDragSession?.localContext is UUID
+        }
+
         /// Keeps a dragged game inside the ranked section.
         func collectionView(
             _ collectionView: UICollectionView,
-            targetIndexPathForMoveOfItemFromOriginalIndexPath originalIndexPath: IndexPath,
-            atCurrentIndexPath currentIndexPath: IndexPath,
-            toProposedIndexPath proposedIndexPath: IndexPath
-        ) -> IndexPath {
-            guard proposedIndexPath.section != originalIndexPath.section else { return proposedIndexPath }
-            let lastItem = collectionView.numberOfItems(inSection: originalIndexPath.section) - 1
-            return IndexPath(item: max(0, lastItem), section: originalIndexPath.section)
+            dropSessionDidUpdate session: UIDropSession,
+            withDestinationIndexPath destinationIndexPath: IndexPath?
+        ) -> UICollectionViewDropProposal {
+            guard let destinationIndexPath, isReadySection(destinationIndexPath.section) else {
+                return UICollectionViewDropProposal(operation: .cancel)
+            }
+            return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+        }
+
+        func collectionView(_ collectionView: UICollectionView, performDropWith coordinator: UICollectionViewDropCoordinator) {
+            guard let item = coordinator.items.first,
+                  let source = item.sourceIndexPath,
+                  let destination = coordinator.destinationIndexPath,
+                  isReadySection(destination.section),
+                  let id = item.dragItem.localObject as? UUID else { return }
+
+            var ids = dataSource.snapshot().itemIdentifiers(inSection: QueueSectionKind.ready.rawValue)
+            guard let from = ids.firstIndex(of: id) else { return }
+            ids.remove(at: from)
+            let to = min(destination.item, ids.count)
+            ids.insert(id, at: to)
+
+            if to != from {
+                applyReadyOrder(ids)
+            }
+            coordinator.drop(item.dragItem, toItemAt: IndexPath(item: to, section: source.section))
+            if to != from {
+                // Saving re-renders the tab, so let the row start settling first.
+                DispatchQueue.main.async { [weak self] in self?.onReorder?(ids) }
+            }
+        }
+
+        private func isReadySection(_ section: Int) -> Bool {
+            dataSource.sectionIdentifier(for: section) == QueueSectionKind.ready.rawValue
+        }
+
+        /// Shows the new order and numbers before the store saves it.
+        private func applyReadyOrder(_ ids: [UUID]) {
+            var changedIDs: [UUID] = []
+            for (index, id) in ids.enumerated() {
+                guard let row = rowsByID[id], row.rank != index + 1 else { continue }
+                rowsByID[id] = row.withRank(index + 1)
+                changedIDs.append(id)
+            }
+            let moved = Set(ids)
+            orderedIDs = ids + orderedIDs.filter { !moved.contains($0) }
+
+            var snapshot = dataSource.snapshot()
+            snapshot.deleteItems(ids)
+            snapshot.appendItems(ids, toSection: QueueSectionKind.ready.rawValue)
+            snapshot.reconfigureItems(changedIDs)
+            dataSource.apply(snapshot, animatingDifferences: !UIAccessibility.isReduceMotionEnabled)
         }
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -1577,14 +1607,21 @@ private struct QueueCollectionView: UIViewRepresentable {
                     )
                 }
                 let deleteAction = UIAction(
-                    title: "Delete",
+                    title: "Delete Game",
                     image: UIImage(systemName: "trash"),
                     attributes: .destructive
                 ) { [weak self] _ in
                     self?.onDelete?(id)
                 }
                 let topMenu = UIMenu(options: .displayInline, children: actions)
-                return UIMenu(children: [topMenu, deleteAction])
+                // A second tap, so letting go over the menu mid-drag can't delete a game.
+                let deleteMenu = UIMenu(
+                    title: "Delete",
+                    image: UIImage(systemName: "trash"),
+                    options: .destructive,
+                    children: [deleteAction]
+                )
+                return UIMenu(children: [topMenu, deleteMenu])
             }
         }
     }
