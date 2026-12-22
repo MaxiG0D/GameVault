@@ -1264,7 +1264,7 @@ private struct QueueCollectionView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UICollectionViewDelegate, UICollectionViewDragDelegate, UICollectionViewDropDelegate {
+    final class Coordinator: NSObject, UICollectionViewDelegate {
         var darkTheme: DarkTheme = .charcoal
         var onSelect: ((UUID) -> Void)?
         var onReorder: (([UUID]) -> Void)?
@@ -1274,6 +1274,12 @@ private struct QueueCollectionView: UIViewRepresentable {
         var onToggleSection: ((QueueSectionKind) -> Void)?
 
         private var collectionView: UICollectionView!
+
+        /// True when the list stops short of the window's right edge, as it does next to the closed Duo's buttons.
+        private var isBesideRail: Bool {
+            guard let collectionView, let window = collectionView.window else { return false }
+            return window.bounds.maxX - collectionView.convert(collectionView.bounds, to: window).maxX > 1
+        }
         private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>!
 
         private var orderedIDs: [UUID] = []
@@ -1338,37 +1344,60 @@ private struct QueueCollectionView: UIViewRepresentable {
             collectionView.contentInsetAdjustmentBehavior = .always
             collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: 24, right: 0)
             collectionView.delegate = self
-            // Hold a row and drag it to reorder; holding still opens its menu.
-            collectionView.dragInteractionEnabled = true
-            collectionView.dragDelegate = self
-            collectionView.dropDelegate = self
             self.collectionView = collectionView
 
             let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, UUID> { [weak self] cell, _, id in
                 guard let self, let row = self.rowsByID[id] else { return }
-                cell.backgroundColor = .clear
+                // The update handler below owns the background, so a refresh can't cut its fade short.
+                cell.automaticallyUpdatesBackgroundConfiguration = false
                 cell.contentConfiguration = UIHostingConfiguration {
                     QueueRowContent(row: row)
                 }
                 .margins(.vertical, 4)
                 .margins(.leading, 20)
-                .margins(.trailing, 12)
-                .background(.clear)
+                .margins(.trailing, row.canReorder ? 0 : 12)
 
                 cell.configurationUpdateHandler = { [weak self] cell, state in
                     guard let listCell = cell as? UICollectionViewListCell else { return }
+                    let isLifted = state.isReordering || state.isHighlighted || self?.rowsByID[id]?.isSelected == true
+                    // Beside the closed Duo's button rail the grip sits near the row's edge, so the lift runs to that edge.
+                    let besideRail = self?.isBesideRail == true
                     var bg = UIBackgroundConfiguration.clear()
-                    if state.isHighlighted || self?.rowsByID[id]?.isSelected == true {
+                    bg.cornerRadius = QueueRowContent.liftCornerRadius
+                    bg.backgroundInsets = NSDirectionalEdgeInsets(
+                        top: 0, leading: QueueRowContent.liftInset,
+                        bottom: 0, trailing: besideRail ? 0 : QueueRowContent.liftInset
+                    )
+                    if isLifted {
                         bg.backgroundColor = self?.darkTheme.secondaryUIColor ?? .secondarySystemBackground
-                        // The drag preview brings its own background. Same shape here, so a row doesn't change outline when it lifts.
-                        bg.cornerRadius = QueueRowContent.liftCornerRadius
-                        bg.backgroundInsets = NSDirectionalEdgeInsets(
-                            top: 0, leading: QueueRowContent.liftInset, bottom: 0, trailing: QueueRowContent.liftInset
-                        )
                     }
-                    listCell.backgroundConfiguration = bg
+                    let wasLifted = (listCell.backgroundConfiguration?.backgroundColor ?? .clear) != .clear
+                    if wasLifted, !isLifted, listCell.window != nil {
+                        // UIKit turns animations off while a dropped row lands, so fade on the next turn.
+                        DispatchQueue.main.async { [weak listCell] in
+                            guard let listCell, !listCell.configurationState.isReordering,
+                                  !listCell.configurationState.isHighlighted else { return }
+                            UIView.animate(withDuration: 0.25, delay: 0, options: [.allowUserInteraction]) {
+                                listCell.backgroundConfiguration = bg
+                            }
+                        }
+                    } else if listCell.backgroundConfiguration != bg {
+                        listCell.backgroundConfiguration = bg
+                    }
                 }
                 cell.setNeedsUpdateConfiguration()
+
+                // The grip drags at once, so holding the rest of the row is free to open the menu.
+                cell.accessories = row.canReorder ? [
+                    .reorder(
+                        displayed: .always,
+                        options: UICellAccessory.ReorderOptions(
+                            reservedLayoutWidth: .custom(28),
+                            tintColor: .quaternaryLabel,
+                            showsVerticalSeparator: false
+                        )
+                    )
+                ] : []
             }
 
             let headerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
@@ -1385,6 +1414,40 @@ private struct QueueCollectionView: UIViewRepresentable {
             dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
                 guard kind == UICollectionView.elementKindSectionHeader else { return nil }
                 return collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
+            }
+
+            dataSource.reorderingHandlers.canReorderItem = { [weak self] id in
+                self?.rowsByID[id]?.canReorder == true
+            }
+
+            dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
+                let final = transaction.finalSnapshot
+                guard final.sectionIdentifiers.contains(QueueSectionKind.ready.rawValue) else { return }
+                let newIDs = final.itemIdentifiers(inSection: QueueSectionKind.ready.rawValue)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    var changedRankIDs: [UUID] = []
+                    var updatedRows = self.rowsByID
+                    for (index, id) in newIDs.enumerated() {
+                        guard let existing = updatedRows[id] else { continue }
+                        let newRank = index + 1
+                        if existing.rank != newRank {
+                            updatedRows[id] = existing.withRank(newRank)
+                            changedRankIDs.append(id)
+                        }
+                    }
+                    self.orderedIDs = newIDs + self.orderedIDs.filter { !newIDs.contains($0) }
+                    self.rowsByID = updatedRows
+                    if !changedRankIDs.isEmpty {
+                        var rankSnapshot = self.dataSource.snapshot()
+                        let validChanged = changedRankIDs.filter { rankSnapshot.indexOfItem($0) != nil }
+                        if !validChanged.isEmpty {
+                            rankSnapshot.reconfigureItems(validChanged)
+                            self.dataSource.apply(rankSnapshot, animatingDifferences: false)
+                        }
+                    }
+                    self.onReorder?(newIDs)
+                }
             }
 
             return collectionView
@@ -1478,99 +1541,16 @@ private struct QueueCollectionView: UIViewRepresentable {
             }
         }
 
-        // MARK: Reordering
-
-        func collectionView(
-            _ collectionView: UICollectionView,
-            itemsForBeginning session: UIDragSession,
-            at indexPath: IndexPath
-        ) -> [UIDragItem] {
-            guard let id = dataSource.itemIdentifier(for: indexPath), rowsByID[id]?.canReorder == true else { return [] }
-            let item = UIDragItem(itemProvider: NSItemProvider(object: id.uuidString as NSString))
-            item.localObject = id
-            session.localContext = id
-            return [item]
-        }
-
-        func collectionView(_ collectionView: UICollectionView, dragSessionIsRestrictedToDraggingApplication session: UIDragSession) -> Bool {
-            true
-        }
-
-        func collectionView(_ collectionView: UICollectionView, dragPreviewParametersForItemAt indexPath: IndexPath) -> UIDragPreviewParameters? {
-            previewParameters(at: indexPath)
-        }
-
-        func collectionView(_ collectionView: UICollectionView, dropPreviewParametersForItemAt indexPath: IndexPath) -> UIDragPreviewParameters? {
-            previewParameters(at: indexPath)
-        }
-
-        private func previewParameters(at indexPath: IndexPath) -> UIDragPreviewParameters? {
-            guard let cell = collectionView.cellForItem(at: indexPath) else { return nil }
-            let parameters = UIDragPreviewParameters()
-            parameters.backgroundColor = darkTheme.secondaryUIColor
-            parameters.visiblePath = UIBezierPath(roundedRect: cell.bounds.insetBy(dx: QueueRowContent.liftInset, dy: 0), cornerRadius: QueueRowContent.liftCornerRadius)
-            return parameters
-        }
-
-        func collectionView(_ collectionView: UICollectionView, canHandle session: UIDropSession) -> Bool {
-            session.localDragSession?.localContext is UUID
-        }
-
         /// Keeps a dragged game inside the ranked section.
         func collectionView(
             _ collectionView: UICollectionView,
-            dropSessionDidUpdate session: UIDropSession,
-            withDestinationIndexPath destinationIndexPath: IndexPath?
-        ) -> UICollectionViewDropProposal {
-            guard let destinationIndexPath, isReadySection(destinationIndexPath.section) else {
-                return UICollectionViewDropProposal(operation: .cancel)
-            }
-            return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
-        }
-
-        func collectionView(_ collectionView: UICollectionView, performDropWith coordinator: UICollectionViewDropCoordinator) {
-            guard let item = coordinator.items.first,
-                  let source = item.sourceIndexPath,
-                  let destination = coordinator.destinationIndexPath,
-                  isReadySection(destination.section),
-                  let id = item.dragItem.localObject as? UUID else { return }
-
-            var ids = dataSource.snapshot().itemIdentifiers(inSection: QueueSectionKind.ready.rawValue)
-            guard let from = ids.firstIndex(of: id) else { return }
-            ids.remove(at: from)
-            let to = min(destination.item, ids.count)
-            ids.insert(id, at: to)
-
-            if to != from {
-                applyReadyOrder(ids)
-            }
-            coordinator.drop(item.dragItem, toItemAt: IndexPath(item: to, section: source.section))
-            if to != from {
-                // Saving re-renders the tab, so let the row start settling first.
-                DispatchQueue.main.async { [weak self] in self?.onReorder?(ids) }
-            }
-        }
-
-        private func isReadySection(_ section: Int) -> Bool {
-            dataSource.sectionIdentifier(for: section) == QueueSectionKind.ready.rawValue
-        }
-
-        /// Shows the new order and numbers before the store saves it.
-        private func applyReadyOrder(_ ids: [UUID]) {
-            var changedIDs: [UUID] = []
-            for (index, id) in ids.enumerated() {
-                guard let row = rowsByID[id], row.rank != index + 1 else { continue }
-                rowsByID[id] = row.withRank(index + 1)
-                changedIDs.append(id)
-            }
-            let moved = Set(ids)
-            orderedIDs = ids + orderedIDs.filter { !moved.contains($0) }
-
-            var snapshot = dataSource.snapshot()
-            snapshot.deleteItems(ids)
-            snapshot.appendItems(ids, toSection: QueueSectionKind.ready.rawValue)
-            snapshot.reconfigureItems(changedIDs)
-            dataSource.apply(snapshot, animatingDifferences: !UIAccessibility.isReduceMotionEnabled)
+            targetIndexPathForMoveOfItemFromOriginalIndexPath originalIndexPath: IndexPath,
+            atCurrentIndexPath currentIndexPath: IndexPath,
+            toProposedIndexPath proposedIndexPath: IndexPath
+        ) -> IndexPath {
+            guard proposedIndexPath.section != originalIndexPath.section else { return proposedIndexPath }
+            let lastItem = collectionView.numberOfItems(inSection: originalIndexPath.section) - 1
+            return IndexPath(item: max(0, lastItem), section: originalIndexPath.section)
         }
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -1607,21 +1587,14 @@ private struct QueueCollectionView: UIViewRepresentable {
                     )
                 }
                 let deleteAction = UIAction(
-                    title: "Delete Game",
+                    title: "Delete",
                     image: UIImage(systemName: "trash"),
                     attributes: .destructive
                 ) { [weak self] _ in
                     self?.onDelete?(id)
                 }
                 let topMenu = UIMenu(options: .displayInline, children: actions)
-                // A second tap, so letting go over the menu mid-drag can't delete a game.
-                let deleteMenu = UIMenu(
-                    title: "Delete",
-                    image: UIImage(systemName: "trash"),
-                    options: .destructive,
-                    children: [deleteAction]
-                )
-                return UIMenu(children: [topMenu, deleteMenu])
+                return UIMenu(children: [topMenu, deleteAction])
             }
         }
     }
