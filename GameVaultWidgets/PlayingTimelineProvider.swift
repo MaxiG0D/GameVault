@@ -21,6 +21,7 @@ struct PlayingWidgetEntry: TimelineEntry {
     let upNextCoverURL: String?
     let darkTheme: DarkTheme
     let appAppearance: AppAppearance
+    let coverBackdropStyle: CoverBackdropStyle
 
     static let empty = PlayingWidgetEntry(
         date: .now,
@@ -30,7 +31,8 @@ struct PlayingWidgetEntry: TimelineEntry {
         upNextTTBSeconds: nil,
         upNextCoverURL: nil,
         darkTheme: .charcoal,
-        appAppearance: .system
+        appAppearance: .system,
+        coverBackdropStyle: .featheredHero
     )
 
     static let placeholder = PlayingWidgetEntry(
@@ -69,7 +71,8 @@ struct PlayingWidgetEntry: TimelineEntry {
         upNextTTBSeconds: 28 * 3600,
         upNextCoverURL: nil,
         darkTheme: .charcoal,
-        appAppearance: .system
+        appAppearance: .system,
+        coverBackdropStyle: .featheredHero
     )
 }
 
@@ -115,13 +118,7 @@ struct PlayingTimelineProvider: TimelineProvider {
             )
         }
 
-        let upNext = allGames
-            .filter { $0.status == .queued }
-            .sorted { lhs, rhs in
-                if lhs.queueOrder != rhs.queueOrder { return lhs.queueOrder < rhs.queueOrder }
-                return lhs.addedAt < rhs.addedAt
-            }
-            .first
+        let upNext = allGames.readyQueue().first ?? allGames.comingSoonQueue().first
 
         return PlayingWidgetEntry(
             date: .now,
@@ -131,7 +128,8 @@ struct PlayingTimelineProvider: TimelineProvider {
             upNextTTBSeconds: upNext?.isUnreleased == true ? nil : upNext?.effectiveTTBSeconds,
             upNextCoverURL: upNext?.coverURLString,
             darkTheme: DarkTheme.saved(),
-            appAppearance: AppAppearance.saved()
+            appAppearance: AppAppearance.saved(),
+            coverBackdropStyle: CoverBackdropStyle.saved()
         )
     }
 }

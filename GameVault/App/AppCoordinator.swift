@@ -38,6 +38,9 @@ final class AppCoordinator {
     var selectedTab: AppTab = .now
     var selectedGameID: UUID?
     var showingAddGame = false
+    /// Set by Add Game; becomes `landingGameID` after the sheet closes.
+    var pendingLandingID: UUID?
+    var landingGameID: UUID?
     var showingSettings = false
     var logSessionTargetID: UUID?
     var editingGameID: UUID?
@@ -64,10 +67,11 @@ final class AppCoordinator {
         }
     }
 
-    var detailPresentationStyle: DetailPresentationStyle = DetailPresentationStyle.saved() {
+    var coverBackdropStyle: CoverBackdropStyle = CoverBackdropStyle.saved() {
         didSet {
-            guard detailPresentationStyle != oldValue else { return }
-            detailPresentationStyle.save()
+            guard coverBackdropStyle != oldValue else { return }
+            coverBackdropStyle.save()
+            SharedModelContainer.reloadWidgets()
         }
     }
 

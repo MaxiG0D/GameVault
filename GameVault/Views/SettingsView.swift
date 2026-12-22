@@ -47,11 +47,12 @@ struct SettingsView: View {
         @Bindable var coordinator = coordinator
 
         Form {
+            Group {
             if let statusBanner {
                 Section {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(GameStatus.completed.tintColor)
                         Text(statusBanner)
                             .font(.subheadline)
                     }
@@ -100,11 +101,11 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Wide Screen Detail") {
-                ForEach(DetailPresentationStyle.allCases) { style in
+            Section("Cover Backdrop") {
+                ForEach(CoverBackdropStyle.allCases) { style in
                     Button {
                         withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            coordinator.detailPresentationStyle = style
+                            coordinator.coverBackdropStyle = style
                         }
                     } label: {
                         HStack(spacing: 12) {
@@ -124,7 +125,7 @@ struct SettingsView: View {
 
                             Spacer()
 
-                            if coordinator.detailPresentationStyle == style {
+                            if coordinator.coverBackdropStyle == style {
                                 Image(systemName: "checkmark")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Color.accentColor)
@@ -303,8 +304,10 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            }
+            .gvGroupedRowBackground()
         }
-        .formStyle(.grouped)
+        .gvGroupedFormStyle()
         .navigationTitle("Settings")
         .onAppear {
             credentialSource = IGDBCredentialStore.shared.resolveCredentials().source
@@ -347,6 +350,7 @@ struct SettingsView: View {
                 let skippedNote = result.skippedCount > 0 ? ", skipped \(result.skippedCount) duplicates" : ""
                 statusBanner = "Imported \(result.importedCount) games and \(result.sessionsImportedCount) sessions\(skippedNote)."
             }
+            .gvThemeEnvironment(appearance: coordinator.appAppearance, darkTheme: coordinator.darkTheme)
         }
         .fileExporter(
             isPresented: $showingExporter,

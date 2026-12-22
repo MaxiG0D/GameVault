@@ -75,6 +75,7 @@ struct LogSessionSheet: View {
         #if os(macOS)
         .frame(minWidth: 420, idealWidth: 440, minHeight: 480)
         #endif
+        .presentationBackground(Color.gvBackground)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -309,7 +310,7 @@ struct LogSessionSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 13)
                 .background(
-                    canSave ? Color.accentColor : Color.gvSecondaryBackground,
+                    canSave ? GameStatus.playing.solidFillColor : Color.gvSecondaryBackground,
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                 )
         }

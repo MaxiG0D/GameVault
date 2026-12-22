@@ -9,7 +9,6 @@ struct EditGameSheet: View {
     @Environment(AppCoordinator.self) private var coordinator
 
     @State private var title: String
-    @State private var platform: String
     @State private var developer: String
     @State private var genres: String
     @State private var releaseYearText: String
@@ -31,7 +30,6 @@ struct EditGameSheet: View {
     init(game: GameEntry) {
         self.game = game
         _title = State(initialValue: game.title)
-        _platform = State(initialValue: game.platform)
         _developer = State(initialValue: game.developer)
         _genres = State(initialValue: game.genres)
         _releaseYearText = State(initialValue: game.releaseYear.map(String.init) ?? "")
@@ -65,6 +63,7 @@ struct EditGameSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section("IGDB Metadata") {
                     LabeledContent("Linked Entry") {
                         Text(igdbId.map { "IGDB #\($0)" } ?? "Not linked")
@@ -109,7 +108,6 @@ struct EditGameSheet: View {
 
                 Section("Game") {
                     TextField("Title", text: $title)
-                    TextField("Platform", text: $platform)
                     TextField("Developer", text: $developer)
                     TextField("Genres", text: $genres)
                     TextField("Release Year", text: $releaseYearText)
@@ -139,8 +137,10 @@ struct EditGameSheet: View {
                     TextField("Summary", text: $summary, axis: .vertical)
                         .lineLimit(3...8)
                 }
+                }
+                .gvGroupedRowBackground()
             }
-            .formStyle(.grouped)
+            .gvGroupedFormStyle()
             .navigationTitle("Edit Game")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -178,6 +178,7 @@ struct EditGameSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 540)
         #endif
+        .presentationBackground(Color.gvBackground)
     }
 
     private func refreshFromIGDB() {
@@ -230,17 +231,12 @@ struct EditGameSheet: View {
         if let completely = metadata.ttbCompletelySeconds, completely > 0 {
             ttbCompletelySeconds = completely
         }
-        if platform.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           let firstPlatform = metadata.platforms.first {
-            platform = firstPlatform
-        }
         igdbStatusText = status
     }
 
     private func saveChanges() {
         game.igdbId = igdbId
         game.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        game.platform = platform.trimmingCharacters(in: .whitespacesAndNewlines)
         game.developer = developer.trimmingCharacters(in: .whitespacesAndNewlines)
         game.genres = genres.trimmingCharacters(in: .whitespacesAndNewlines)
         game.releaseYear = Int(releaseYearText.trimmingCharacters(in: .whitespaces))

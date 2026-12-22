@@ -16,7 +16,9 @@ enum DurationFormatter {
     }
 
     static func estimatedHours(seconds: Int) -> String {
-        "~\(hoursCompact(seconds: seconds))"
+        // Estimates past 10h don't earn a decimal place.
+        let hours = Double(max(0, seconds)) / 3600.0
+        return hours >= 10 ? "~\(Int(hours.rounded()))h" : "~\(hoursCompact(seconds: seconds))"
     }
 
     static func sessionDuration(seconds: Int) -> String {

@@ -4,20 +4,20 @@ import SwiftUI
 struct GameDetailView: View {
     @Bindable var game: GameEntry
     var isExpandedLayout: Bool = false
-    var presentsOwnSheets: Bool = false
     var onDeleteDismiss: (() -> Void)? = nil
     var onCloseInspector: (() -> Void)? = nil
-    var onInspectorDragChanged: ((CGFloat) -> Void)? = nil
-    var onInspectorDragEnded: ((CGFloat, CGFloat) -> Void)? = nil
+    /// Set when the view has grown out of a card: two columns, floating buttons, no backdrop of its own.
+    var grow: GrowSlots? = nil
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AppCoordinator.self) private var coordinator
-    @Query private var allGames: [GameEntry]
 
     @FocusState private var isReviewFocused: Bool
     @State private var isSummaryExpanded = false
     @State private var isReviewUnlocked = false
+    @State private var showAllSessions = false
     @State private var showingDeleteConfirm = false
     @State private var showingCustomTTB = false
     @State private var customTTBHoursText = ""
@@ -26,8 +26,55 @@ struct GameDetailView: View {
     @State private var igdbFeedbackMessage: String?
     @State private var igdbErrorMessage: String?
     @State private var refreshTask: Task<Void, Never>?
-    @State private var showingLocalLogSession = false
-    @State private var showingLocalEditGame = false
+    @State private var loadedCoverImage: PlatformImage?
+    @State private var loadedCoverURLString: String?
+
+    private var heroCoverImage: PlatformImage? {
+        guard let urlString = game.coverURLString, !urlString.isEmpty else { return nil }
+        if let memoryHit = CoverImageCache.shared.memoryCachedImage(for: urlString) {
+            return memoryHit
+        }
+        return loadedCoverURLString == urlString ? loadedCoverImage : nil
+    }
+
+    private var backdropStyle: CoverBackdropStyle {
+        coordinator.coverBackdropStyle
+    }
+
+    private var usesHeroBanner: Bool {
+        backdropStyle != .off && heroCoverImage != nil
+    }
+
+    private var usesFrostedMetrics: Bool {
+        (backdropStyle == .featheredHero || backdropStyle == .fullContinuation) && heroCoverImage != nil
+    }
+
+    private var usesFrostedLowerCards: Bool {
+        backdropStyle == .fullContinuation && heroCoverImage != nil
+    }
+
+    private var metricsCardBackground: Color {
+        usesFrostedMetrics ? .gvFrostedSurface : .gvCardBackground
+    }
+
+    private var metricsCardBorder: Color {
+        usesFrostedMetrics ? .gvFrostedBorder : .gvBorder
+    }
+
+    private var lowerCardBackground: Color {
+        usesFrostedLowerCards ? .gvFrostedSurface : .gvCardBackground
+    }
+
+    private var lowerCardBorder: Color {
+        usesFrostedLowerCards ? .gvFrostedBorder : .gvBorder
+    }
+
+    private var secondaryReadabilityColor: Color {
+        if usesFrostedLowerCards && colorScheme == .light {
+            return Color.primary.opacity(0.72)
+        }
+        return .secondary
+    }
 
     private var trimmedSummary: String {
         game.summary.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -54,73 +101,80 @@ struct GameDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let onCloseInspector {
-                inspectorHeaderBar(onClose: onCloseInspector)
-                Divider()
-            }
-
             ScrollViewReader { scrollProxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Color.clear
-                            .frame(height: 0)
-                            .id("detailTop")
+                    VStack(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Color.clear
+                                .frame(height: 0)
+                                .id("detailTop")
 
-                        if let igdbFeedbackMessage {
-                            HStack(spacing: 8) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(igdbFeedbackMessage)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                Spacer()
+                            if let igdbFeedbackMessage {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(GameStatus.completed.tintColor)
+                                    Text(igdbFeedbackMessage)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    usesHeroBanner ? Color.gvFrostedSurface : Color.gvSecondaryBackground,
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(usesHeroBanner ? Color.gvFrostedBorder : Color.gvBorder, lineWidth: 0.5)
+                                )
+                                .padding(.bottom, 12)
+                                .transition(.opacity)
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Color.gvSecondaryBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .padding(.bottom, 12)
-                            .transition(.opacity)
+
+                            if grow != nil {
+                                growColumns
+                            } else {
+                                headerBlock
+                                    .padding(.bottom, isExpandedLayout ? 22 : 18)
+
+                                detailControls
+
+                                sessionsSection
+
+                                aboutBlock
+                            }
                         }
-
-                        headerBlock
-                            .padding(.bottom, isExpandedLayout ? 22 : 18)
-
-                        metricsBar
-
-                        actionStrip
-                            .padding(.bottom, 16)
-
-                        if showsRatingAndReview {
-                            ratingSection
-
-                            myReviewSection
-                                .padding(.top, 18)
-
-                            Divider()
-                                .padding(.vertical, 16)
-                        }
-
-                        sessionsSection
-
-                        if hasAboutContent {
-                            Divider()
-                                .padding(.vertical, 16)
-
-                            aboutGameSection
+                        .padding(.horizontal, isExpandedLayout ? 26 : 20)
+                        .padding(.top, isExpandedLayout ? 22 : 16)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: grow != nil ? .infinity : (isExpandedLayout ? 720 : 640), alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: isExpandedLayout ? .center : .leading)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .background(alignment: .top) {
+                        if grow == nil, let heroImage = heroCoverImage, backdropStyle != .off {
+                            let topBleed: CGFloat = (onCloseInspector == nil) ? 140 : 0
+                            let bannerHeight: CGFloat = {
+                                if backdropStyle == .featheredHero {
+                                    return isExpandedLayout ? 390 : 320
+                                }
+                                return isExpandedLayout ? 236 : 196
+                            }()
+                            GameHeroBannerLayer(image: heroImage, style: backdropStyle)
+                                .frame(height: bannerHeight + topBleed)
+                                .frame(maxWidth: .infinity)
+                                .offset(y: -topBleed)
                         }
                     }
-                    .padding(.horizontal, isExpandedLayout ? 24 : 20)
-                    .padding(.top, isExpandedLayout ? 14 : 12)
-                    .padding(.bottom, 36)
-                    .frame(maxWidth: isExpandedLayout ? 700 : 640, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: game.id) { _, _ in
                     isSummaryExpanded = false
                     isReviewFocused = false
                     isReviewUnlocked = false
+                    showAllSessions = false
                     refreshTask?.cancel()
                     refreshTask = nil
                     isRefreshingIGDB = false
@@ -129,7 +183,37 @@ struct GameDetailView: View {
                 }
             }
         }
-        .background(Color.gvBackground)
+        .background {
+            if grow == nil {
+                GameDetailLowerBackdrop(image: heroCoverImage, style: backdropStyle)
+                    .ignoresSafeArea()
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if grow != nil, let onCloseInspector {
+                floatingButtons(onClose: onCloseInspector)
+            }
+        }
+        .task(id: game.coverURLString) {
+            guard let urlString = game.coverURLString, !urlString.isEmpty else {
+                loadedCoverImage = nil
+                loadedCoverURLString = nil
+                return
+            }
+            if let memoryHit = CoverImageCache.shared.memoryCachedImage(for: urlString) {
+                loadedCoverURLString = urlString
+                loadedCoverImage = memoryHit
+                return
+            }
+            loadedCoverImage = nil
+            loadedCoverURLString = nil
+            let loaded = await CoverImageCache.shared.loadImage(from: urlString)
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion)) {
+                loadedCoverURLString = urlString
+                loadedCoverImage = loaded
+            }
+        }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -201,56 +285,6 @@ struct GameDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(isPresented: $showingLocalLogSession) {
-            LogSessionSheet(game: game)
-                .environment(\.gvDarkTheme, coordinator.darkTheme)
-                .preferredColorScheme(coordinator.appAppearance.colorScheme)
-        }
-        .sheet(isPresented: $showingLocalEditGame) {
-            EditGameSheet(game: game)
-                .environment(\.gvDarkTheme, coordinator.darkTheme)
-                .preferredColorScheme(coordinator.appAppearance.colorScheme)
-        }
-    }
-
-    private func inspectorHeaderBar(onClose: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) {
-            Text("Details")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
-            optionsMenuButton
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 32, minHeight: 32)
-                .contentShape(Rectangle())
-
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .background(Color.gvSecondaryBackground, in: Circle())
-            }
-            .buttonStyle(TactileButtonStyle(pressedScale: 0.92))
-            .accessibilityLabel("Close Details")
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .background(Color.gvBackground)
-        .gesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { value in
-                    if abs(value.translation.width) > abs(value.translation.height) {
-                        onInspectorDragChanged?(value.translation.width)
-                    }
-                }
-                .onEnded { value in
-                    onInspectorDragEnded?(value.translation.width, value.predictedEndTranslation.width)
-                }
-        )
     }
 
     private var optionsMenuButton: some View {
@@ -284,93 +318,195 @@ struct GameDetailView: View {
             } label: {
                 Image(systemName: "ellipsis")
             }
+            .menuIndicator(.hidden)
             .accessibilityLabel("Game Options")
         }
     }
 
     private func openLogSession() {
-        if presentsOwnSheets {
-            showingLocalLogSession = true
-        } else {
-            coordinator.openLogSession(for: game.id)
-        }
+        coordinator.openLogSession(for: game.id)
     }
 
     private func openEditDetails() {
-        if presentsOwnSheets {
-            showingLocalEditGame = true
-        } else {
-            coordinator.editingGameID = game.id
-        }
+        coordinator.editingGameID = game.id
     }
 
     private var headerBlock: some View {
-        HStack(alignment: .top, spacing: isExpandedLayout ? 18 : 16) {
+        HStack(alignment: .top, spacing: isExpandedLayout ? 20 : 16) {
             CoverPosterView(
                 title: game.title,
                 urlString: game.coverURLString,
-                width: isExpandedLayout ? 126 : 96,
-                cornerRadius: isExpandedLayout ? 10 : 8,
-                badgeText: game.releaseCountdownLabel
+                width: isExpandedLayout ? 136 : 98,
+                cornerRadius: isExpandedLayout ? 11 : 9,
+                badgeText: game.releaseCountdownLabel,
+                elevation: .hero
             )
 
-            VStack(alignment: .leading, spacing: isExpandedLayout ? 6 : 4) {
-                Text(game.title)
-                    .font(isExpandedLayout ? .title.weight(.bold) : .title2.weight(.bold))
-                    .foregroundStyle(.primary)
+            headerText
+        }
+    }
+
+    private var headerText: some View {
+        VStack(alignment: .leading, spacing: isExpandedLayout ? 6 : 4) {
+            Text(game.title)
+                .font(grow != nil ? .largeTitle.weight(.bold) : (isExpandedLayout ? .title.weight(.bold) : .title2.weight(.bold)))
+                .foregroundStyle(usesHeroBanner ? Color.white : Color.primary)
+                .shadow(color: usesHeroBanner ? .black.opacity(0.45) : .clear, radius: 6, x: 0, y: 1)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !game.byline.isEmpty {
+                Text(game.byline)
+                    .font(isExpandedLayout ? .callout : .subheadline)
+                    .foregroundStyle(usesHeroBanner ? Color.white.opacity(0.86) : Color.secondary)
+                    .shadow(color: usesHeroBanner ? .black.opacity(0.40) : .clear, radius: 5, x: 0, y: 1)
                     .fixedSize(horizontal: false, vertical: true)
-
-                if !game.byline.isEmpty {
-                    Text(game.byline)
-                        .font(isExpandedLayout ? .callout : .subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if game.isUnreleased {
-                    Text("Releases \(DurationFormatter.releaseMonthYear(from: game.releaseDate))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 1)
-                }
-
-                Menu {
-                    ForEach(GameStatus.allCases) { status in
-                        Button {
-                            let nextOrder = (allGames.filter { $0.status == .queued }.map(\.queueOrder).max() ?? -1) + 1
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                game.transitionStatus(to: status, nextQueueOrder: nextOrder)
-                                try? modelContext.save()
-                            }
-                            SharedModelContainer.reloadWidgets()
-                        } label: {
-                            Label(status.displayName, systemImage: status == game.status ? "checkmark" : status.systemImage)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(game.status.displayName)
-                            .font(isExpandedLayout ? .subheadline.weight(.medium) : .caption.weight(.medium))
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: isExpandedLayout ? 10 : 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, isExpandedLayout ? 12 : 10)
-                    .padding(.vertical, isExpandedLayout ? 6 : 5)
-                    .background(Color.gvSecondaryBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .padding(.top, isExpandedLayout ? 6 : 4)
             }
-            .padding(.top, 2)
+
+            if game.isUnreleased {
+                Text("Releases \(DurationFormatter.releaseMonthYear(from: game.releaseDate))")
+                    .font(.caption)
+                    .foregroundStyle(usesHeroBanner ? Color.white.opacity(0.80) : Color.secondary)
+                    .padding(.top, 1)
+            }
+
+            Menu {
+                ForEach(GameStatus.allCases) { status in
+                    Button {
+                        let allGames = (try? modelContext.fetch(FetchDescriptor<GameEntry>())) ?? []
+                        let nextOrder = (allGames.filter { $0.status == .queued }.map(\.queueOrder).max() ?? -1) + 1
+                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            game.transitionStatus(to: status, nextQueueOrder: nextOrder)
+                            try? modelContext.save()
+                        }
+                        SharedModelContainer.reloadWidgets()
+                    } label: {
+                        Label(status.displayName, systemImage: status == game.status ? "checkmark" : status.systemImage)
+                    }
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(usesHeroBanner ? game.status.bannerDotColor : game.status.tintColor)
+                        .frame(width: 7.5, height: 7.5)
+                    Text(game.status.displayName)
+                        .font(isExpandedLayout ? .callout.weight(.semibold) : .subheadline.weight(.semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: isExpandedLayout ? 11 : 10.5, weight: .semibold))
+                        .opacity(0.78)
+                }
+                .foregroundStyle(usesHeroBanner ? Color.white : game.status.tintColor)
+                .padding(.horizontal, isExpandedLayout ? 15 : 14)
+                .padding(.vertical, isExpandedLayout ? 9 : 8.5)
+                .frame(minHeight: 36)
+                .background(
+                    usesHeroBanner
+                        ? Color.black.opacity(0.42)
+                        : game.status.tintColor.opacity(colorScheme == .dark ? 0.18 : 0.12),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            usesHeroBanner
+                                ? Color.white.opacity(0.28)
+                                : game.status.tintColor.opacity(0.32),
+                            lineWidth: 0.5
+                        )
+                )
+            }
+            .buttonStyle(.plain)
+            .padding(.top, isExpandedLayout ? 10 : 8)
+        }
+        .padding(.top, isExpandedLayout ? 6 : 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var detailControls: some View {
+        metricsBar
+
+        actionStrip
+            .padding(.bottom, 16)
+
+        if showsRatingAndReview {
+            ratingSection
+
+            myReviewSection
+                .padding(.top, 18)
+
+            GVHairline()
+                .padding(.vertical, 16)
+        }
+    }
+
+    @ViewBuilder
+    private var aboutBlock: some View {
+        if hasAboutContent {
+            GVHairline()
+                .padding(.vertical, 16)
+
+            aboutGameSection
+        }
+    }
+
+    private var growColumns: some View {
+        HStack(alignment: .top, spacing: 30) {
+            VStack(alignment: .leading, spacing: 24) {
+                CoverPosterView(
+                    title: game.title,
+                    urlString: game.coverURLString,
+                    cornerRadius: 16,
+                    badgeText: game.releaseCountdownLabel,
+                    elevation: .hero
+                )
+                .gvGrowSlot(grow, .cover)
+
+                if grow?.showsSessions == true {
+                    sessionsSection
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: grow?.coverWidth)
+
+            VStack(alignment: .leading, spacing: 0) {
+                headerText
+                    .padding(.bottom, 22)
+
+                detailControls
+
+                if hasAboutContent {
+                    aboutGameSection
+                }
+            }
+            .padding(.top, 26)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    private func floatingButtons(onClose: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            optionsMenuButton
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .frame(width: 36, height: 36)
+                .background(.black.opacity(0.32), in: Circle())
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .frame(width: 36, height: 36)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .background(.black.opacity(0.32), in: Circle())
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Close Details")
+        }
+        .font(.system(size: 14, weight: .semibold))
+        .padding(14)
+    }
+
     private var metricsBar: some View {
-        VStack(spacing: 0) {
-            Divider()
+        VStack(spacing: 10) {
             HStack(spacing: 0) {
                 Button {
                     openLogSession()
@@ -420,7 +556,8 @@ struct GameDetailView: View {
                 } label: {
                     metricColumn(
                         value: game.effectiveTTBSeconds.map { DurationFormatter.estimatedHours(seconds: $0) } ?? "—",
-                        label: "To Beat"
+                        label: game.ttbCustomSeconds != nil ? "Custom" : "To Beat",
+                        showsPickerChevron: true
                     )
                 }
                 .buttonStyle(.plain)
@@ -432,27 +569,52 @@ struct GameDetailView: View {
                     label: "Progress"
                 )
             }
-            .padding(.vertical, 12)
-            Divider()
+
+            if let fraction = game.progressFraction {
+                ThinProgressBar(fraction: fraction, height: 3, tint: game.status.tintColor)
+                    .padding(.horizontal, 12)
+            }
         }
+        .padding(.vertical, 13)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(metricsCardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(metricsCardBorder, lineWidth: 0.5)
+        )
+        .shadow(
+            color: .black.opacity(colorScheme == .dark ? 0.25 : 0.06),
+            radius: 6,
+            x: 0,
+            y: 2
+        )
     }
 
     private var dividerLine: some View {
         Rectangle()
-            .fill(Color.gvSeparator.opacity(0.45))
-            .frame(width: 0.5, height: 32)
+            .fill(Color.gvSeparator)
+            .frame(width: 0.5, height: 30)
     }
 
-    private func metricColumn(value: String, label: String) -> some View {
+    private func metricColumn(value: String, label: String, showsPickerChevron: Bool = false) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(isExpandedLayout ? .title3.weight(.semibold) : .headline)
+                .font(isExpandedLayout ? .title3.weight(.bold) : .headline.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .contentTransition(.numericText())
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 3) {
+                Text(label)
+                if showsPickerChevron {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 7, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -464,25 +626,39 @@ struct GameDetailView: View {
                 Button {
                     openLogSession()
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: "plus")
-                            .font(.caption.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                         Text("Log Session")
                             .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .frame(minHeight: 38)
+                    .background(
+                        (usesFrostedLowerCards && colorScheme == .light)
+                            ? Color.white.opacity(0.78)
+                            : Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.11),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.5)
+                    )
                 }
                 .buttonStyle(TactileButtonStyle())
 
                 Spacer()
 
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     quickStepButton(label: "+30m", seconds: 30 * 60)
                     quickStepButton(label: "+1h", seconds: 60 * 60)
                 }
             }
-            .padding(.vertical, 11)
-            Divider()
+            .padding(.top, 14)
+            .padding(.bottom, 12)
+            GVHairline()
         }
     }
 
@@ -495,13 +671,16 @@ struct GameDetailView: View {
             SharedModelContainer.reloadWidgets()
         } label: {
             Text(label)
-                .font(.caption.weight(.medium))
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
+                .frame(minHeight: 38)
+                .background(lowerCardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color.gvBorder, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(lowerCardBorder, lineWidth: 0.5)
                 )
         }
         .buttonStyle(TactileButtonStyle())
@@ -576,17 +755,23 @@ struct GameDetailView: View {
             .lineSpacing(4)
             .lineLimit(3...14)
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.vertical, 11)
             .background(
-                Color.gvSecondaryBackground,
+                lowerCardBackground,
                 in: RoundedRectangle(cornerRadius: 10, style: .continuous)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(
-                        isReviewFocused ? Color.accentColor.opacity(0.45) : Color.gvBorder.opacity(0.6),
+                        isReviewFocused ? Color.accentColor.opacity(0.55) : lowerCardBorder,
                         lineWidth: isReviewFocused ? 1 : 0.5
                     )
+            )
+            .shadow(
+                color: .black.opacity(colorScheme == .dark ? 0.18 : 0.045),
+                radius: 4,
+                x: 0,
+                y: 1.5
             )
             .animation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion), value: isReviewFocused)
         }
@@ -600,7 +785,7 @@ struct GameDetailView: View {
             if !trimmedSummary.isEmpty {
                 Text(trimmedSummary)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(secondaryReadabilityColor)
                     .lineSpacing(3.5)
                     .lineLimit(isSummaryExpanded ? nil : 4)
 
@@ -619,9 +804,10 @@ struct GameDetailView: View {
             if !trimmedGenres.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("Genres")
-                        .foregroundStyle(.tertiary)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.primary.opacity(0.8))
                     Text(trimmedGenres)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(secondaryReadabilityColor)
                 }
                 .font(.caption)
                 .padding(.top, trimmedSummary.isEmpty ? 0 : 2)
@@ -630,7 +816,10 @@ struct GameDetailView: View {
     }
 
     private var sessionsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let allSessions = game.sortedSessions
+        let visibleSessions = showAllSessions ? allSessions : Array(allSessions.prefix(8))
+
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Sessions")
                     .font(.subheadline.weight(.semibold))
@@ -638,48 +827,70 @@ struct GameDetailView: View {
                 if let started = game.startedAt {
                     Text("Started \(DurationFormatter.shortDay(from: started))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(secondaryReadabilityColor)
                         .monospacedDigit()
                 }
             }
 
-            if game.sortedSessions.isEmpty {
+            if allSessions.isEmpty {
                 Text("No sessions logged yet.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(secondaryReadabilityColor)
                     .padding(.vertical, 4)
             } else {
-                ForEach(game.sortedSessions) { session in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(sessionDescription(session))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer()
-                        Text(DurationFormatter.sessionDuration(seconds: session.durationSeconds))
-                            .font(.caption.weight(.medium))
-                            .monospacedDigit()
-                    }
-                    .padding(.vertical, 3)
-                    .contextMenu {
-                        Button("Delete Session", systemImage: "trash", role: .destructive) {
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                modelContext.delete(session)
-                                game.updatedAt = .now
-                                try? modelContext.save()
+                VStack(spacing: 0) {
+                    ForEach(visibleSessions) { session in
+                        let note = session.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(DurationFormatter.shortDay(from: session.date))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.primary.opacity(0.88))
+                                .monospacedDigit()
+                                .fixedSize()
+                            if !note.isEmpty {
+                                Text("· \(note)")
+                                    .font(.caption)
+                                    .foregroundStyle(secondaryReadabilityColor)
+                                    .lineLimit(1)
                             }
-                            SharedModelContainer.reloadWidgets()
+                            Spacer(minLength: 8)
+                            Text(DurationFormatter.sessionDuration(seconds: session.durationSeconds))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            Button("Delete Session", systemImage: "trash", role: .destructive) {
+                                withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                                    modelContext.delete(session)
+                                    game.updatedAt = .now
+                                    try? modelContext.save()
+                                }
+                                SharedModelContainer.reloadWidgets()
+                            }
+                        }
+
+                        if session.id != visibleSessions.last?.id {
+                            GVHairline()
                         }
                     }
                 }
+
+                if allSessions.count > 8 {
+                    Button(showAllSessions ? "Show Fewer" : "Show All \(allSessions.count) Sessions") {
+                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            showAllSessions.toggle()
+                        }
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
+                }
             }
         }
-    }
-
-    private func sessionDescription(_ session: PlaySession) -> String {
-        let dateStr = DurationFormatter.shortDay(from: session.date)
-        let note = session.note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return note.isEmpty ? dateStr : "\(dateStr) · \(note)"
     }
 
     private func triggerIGDBRefresh() {

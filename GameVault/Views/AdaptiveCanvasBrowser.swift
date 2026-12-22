@@ -1,69 +1,19 @@
 import SwiftData
 import SwiftUI
 
-struct DetailStyleMenuButton: View {
-    var onBeforeSwitch: (() -> Void)? = nil
-
-    @Environment(AppCoordinator.self) private var coordinator
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Menu {
-            ForEach(DetailPresentationStyle.allCases) { style in
-                Button {
-                    guard coordinator.detailPresentationStyle != style else { return }
-                    onBeforeSwitch?()
-                    withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
-                        coordinator.detailPresentationStyle = style
-                    }
-                } label: {
-                    Label(
-                        style.displayName,
-                        systemImage: coordinator.detailPresentationStyle == style ? "checkmark" : style.systemImage
-                    )
-                }
-            }
-        } label: {
-            #if os(iOS)
-            Image(systemName: coordinator.detailPresentationStyle.systemImage)
-                .foregroundStyle(.primary)
-            #else
-            HStack(spacing: 5) {
-                Image(systemName: coordinator.detailPresentationStyle.systemImage)
-                Text(coordinator.detailPresentationStyle.shortName)
-                    .font(.subheadline.weight(.medium))
-            }
-            .foregroundStyle(.primary)
-            #endif
-        }
-        .accessibilityLabel("Detail Presentation: \(coordinator.detailPresentationStyle.displayName)")
-    }
-}
-
 struct AdaptiveCanvasBrowser<Content: View>: View {
     @Binding var selectedGameID: UUID?
     let allGames: [GameEntry]
-    var zoomNamespace: Namespace.ID? = nil
-    var usesZoomTransition: Bool = false
     @ViewBuilder let content: () -> Content
 
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @State private var compactPath: [UUID] = []
-    @State private var lastInspectedGameID: UUID?
-    @State private var containerWidth: CGFloat = 0
-    @State private var inspectorDragOffset: CGFloat = 0
+    @State private var growSources = GrowSources()
 
     private var selectedGame: GameEntry? {
         guard let selectedGameID else { return nil }
         return allGames.first { $0.id == selectedGameID }
-    }
-
-    private var activeInspectorGame: GameEntry? {
-        guard let id = selectedGameID ?? lastInspectedGameID else { return nil }
-        return allGames.first { $0.id == id }
     }
 
     private var isExpandedCanvas: Bool {
@@ -74,111 +24,36 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
         #endif
     }
 
-    private var isInspectorPresented: Bool {
-        isExpandedCanvas
-            && coordinator.detailPresentationStyle == .inspector
-            && selectedGame != nil
-    }
-
-    private var inspectorWidth: CGFloat {
-        containerWidth > 0 ? min(420, max(350, (containerWidth * 0.45).rounded())) : 380
-    }
-
-    private var sheetGameBinding: Binding<GameEntry?> {
-        Binding(
-            get: {
-                guard isExpandedCanvas, coordinator.detailPresentationStyle == .sheet else { return nil }
-                return selectedGame
-            },
-            set: { newValue in
-                if newValue == nil {
-                    selectedGameID = nil
-                }
-            }
-        )
-    }
-
     var body: some View {
         Group {
             if isExpandedCanvas {
                 ZStack(alignment: .trailing) {
                     NavigationStack {
                         content()
+                            .modifier(GrowPageFade(sources: growSources))
+                            #if os(macOS)
+                            .toolbar {
+                                ToolbarItem(placement: .principal) {
+                                    MacFloatingTabBar(
+                                        selectedTab: Binding(
+                                            get: { coordinator.selectedTab },
+                                            set: { coordinator.selectedTab = $0 }
+                                        )
+                                    )
+                                }
+                                .sharedBackgroundVisibility(.hidden)
+                            }
+                            #endif
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    if isInspectorPresented, let game = activeInspectorGame {
-                        HStack(spacing: 0) {
-                            Rectangle()
-                                .fill(Color.gvSeparator.opacity(0.65))
-                                .frame(width: 0.5)
-                                .ignoresSafeArea()
-
-                            GameDetailView(
-                                game: game,
-                                isExpandedLayout: false,
-                                presentsOwnSheets: false,
-                                onDeleteDismiss: { closeInspectorAnimated(clearCached: true) },
-                                onCloseInspector: { closeInspectorAnimated() },
-                                onInspectorDragChanged: { dx in
-                                    inspectorDragOffset = max(0, dx)
-                                },
-                                onInspectorDragEnded: { dx, predictedDX in
-                                    if dx > 72 || predictedDX > 150 {
-                                        closeInspectorAnimated(resetDragOffset: false)
-                                    } else {
-                                        withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
-                                            inspectorDragOffset = 0
-                                        }
-                                    }
-                                }
-                            )
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(Color.gvBackground.ignoresSafeArea())
-                        }
-                        .overlay(alignment: .leading) {
-                            Color.clear
-                                .frame(width: 20)
-                                .contentShape(Rectangle())
-                                .gesture(
-                                    DragGesture(minimumDistance: 10)
-                                        .onChanged { value in
-                                            let dx = value.translation.width
-                                            let dy = value.translation.height
-                                            guard abs(dx) > abs(dy) else { return }
-                                            inspectorDragOffset = max(0, dx)
-                                        }
-                                        .onEnded { value in
-                                            let dx = value.translation.width
-                                            let predictedDX = value.predictedEndTranslation.width
-                                            if dx > 72 || predictedDX > 150 {
-                                                closeInspectorAnimated(resetDragOffset: false)
-                                            } else {
-                                                withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
-                                                    inspectorDragOffset = 0
-                                                }
-                                            }
-                                        }
-                                )
-                        }
-                        .frame(width: inspectorWidth)
-                        .shadow(
-                            color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.08),
-                            radius: 12,
-                            x: -2,
-                            y: 0
-                        )
-                        .offset(x: inspectorDragOffset)
-                        .transition(.move(edge: .trailing))
-                        .zIndex(1)
-                    }
-                }
-                .clipped()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                    containerWidth = width
-                }
-                .sheet(item: sheetGameBinding) { game in
-                    sheetContent(for: game)
+                    GrowDetailOverlay(
+                        gameID: selectedGame?.id,
+                        allGames: allGames,
+                        sources: growSources,
+                        onClose: { selectedGameID = nil }
+                    )
+                    .zIndex(1)
                 }
             } else {
                 NavigationStack(path: $compactPath) {
@@ -188,7 +63,6 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                                 GameDetailView(
                                     game: game,
                                     isExpandedLayout: false,
-                                    presentsOwnSheets: false,
                                     onDeleteDismiss: { selectedGameID = nil }
                                 )
                             } else {
@@ -198,11 +72,8 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                 }
             }
         }
+        .environment(growSources)
         .onChange(of: selectedGameID) { _, newValue in
-            if let newValue {
-                lastInspectedGameID = newValue
-                inspectorDragOffset = 0
-            }
             coordinator.selectedGameID = newValue
             guard !isExpandedCanvas else { return }
             if let newValue {
@@ -228,67 +99,65 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func sheetContent(for game: GameEntry) -> some View {
-        let base = NavigationStack {
-            GameDetailView(
-                game: game,
-                isExpandedLayout: true,
-                presentsOwnSheets: true,
-                onDeleteDismiss: { selectedGameID = nil }
-            )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
-                        selectedGameID = nil
+/// Fades the page, not its navigation bar, so the toolbar and the Duo's side strip stay exactly as they are.
+private struct GrowPageFade: ViewModifier {
+    let sources: GrowSources
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(sources.isPageHidden ? 0 : 1)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { sources.pageTop = $0 }
+            .background(Color.gvBackground.ignoresSafeArea())
+    }
+}
+
+#if os(macOS)
+private struct MacFloatingTabBar: View {
+    @Binding var selectedTab: AppTab
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hoveredTab: AppTab?
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AppTab.allCases) { tab in
+                let isSelected = selectedTab == tab
+                let isHovered = hoveredTab == tab
+
+                Button {
+                    guard selectedTab != tab else { return }
+                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                        selectedTab = tab
                     }
+                } label: {
+                    Text(tab.title)
+                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.76))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09))
+                            } else if isHovered {
+                                Capsule()
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.045))
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
+                }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .presentationBackground(Color.gvBackground)
-        .environment(\.gvDarkTheme, coordinator.darkTheme)
-        .preferredColorScheme(coordinator.appAppearance.colorScheme)
-
-        #if os(iOS)
-        if usesZoomTransition, let zoomNamespace, !reduceMotion {
-            base
-                .presentationSizing(.page)
-                .presentationDragIndicator(.visible)
-                .navigationTransition(.zoom(sourceID: game.id, in: zoomNamespace))
-        } else {
-            base
-                .presentationSizing(.page)
-                .presentationDragIndicator(.visible)
-        }
-        #else
-        base
-            .frame(minWidth: 580, idealWidth: 680, minHeight: 540, idealHeight: 700)
-        #endif
-    }
-
-    private func closeInspectorAnimated(clearCached: Bool = false, resetDragOffset: Bool = true) {
-        withAnimation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion)) {
-            if resetDragOffset {
-                inspectorDragOffset = 0
-            }
-            selectedGameID = nil
-            if clearCached {
-                lastInspectedGameID = nil
-            }
-        }
+        .padding(3)
+        .glassEffect(.regular, in: .capsule)
     }
 }
-
-extension View {
-    @ViewBuilder
-    func gvMatchedTransitionSource(id: UUID, in namespace: Namespace.ID) -> some View {
-        #if os(iOS)
-        self.matchedTransitionSource(id: id, in: namespace) {
-            $0.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        #else
-        self
-        #endif
-    }
-}
+#endif

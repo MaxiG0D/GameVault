@@ -31,17 +31,34 @@ struct TimelineView: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
 
+    @State private var selectedGameID: UUID?
     @State private var selectedYear: Int? = Calendar.current.component(.year, from: .now)
     @State private var selectedMonth: Int? = nil
+
+    private var isExpandedCanvas: Bool {
+        #if os(macOS)
+        true
+        #else
+        horizontalSizeClass == .regular
+        #endif
+    }
+
+    /// A game with no time played stays off the Timeline, including its counts and year pills,
+    /// unless it was marked Completed.
+    private var playedGames: [GameEntry] {
+        allGames.filter { $0.totalPlaytimeSeconds > 0 || $0.status == .completed }
+    }
 
     private var availableYears: [Int] {
         var years = Set<Int>()
         let current = Calendar.current.component(.year, from: .now)
         years.insert(current)
-        for game in allGames {
+        for game in playedGames {
             years.formUnion(game.allActivityYears())
         }
         return years.sorted(by: >)
@@ -50,13 +67,13 @@ struct TimelineView: View {
     private var timelineEntries: [TimelineEntry] {
         let calendar = Calendar.current
         if let year = selectedYear {
-            return allGames.compactMap { game in
+            return playedGames.compactMap { game in
                 guard let date = game.activityDate(inYear: year, calendar: calendar) else { return nil }
                 return TimelineEntry(game: game, date: date)
             }
             .sorted { $0.date > $1.date }
         } else {
-            return allGames.compactMap { game in
+            return playedGames.compactMap { game in
                 let date = game.finishedAt ?? game.lastPlayedAt ?? game.startedAt
                 guard let date else { return nil }
                 return TimelineEntry(game: game, date: date)
@@ -74,11 +91,11 @@ struct TimelineView: View {
     private var finishedCount: Int {
         let calendar = Calendar.current
         if let year = selectedYear {
-            return allGames.filter {
+            return playedGames.filter {
                 $0.status == .completed && $0.finishedAt.map { calendar.component(.year, from: $0) == year } == true
             }.count
         }
-        return allGames.filter { $0.status == .completed }.count
+        return playedGames.filter { $0.status == .completed }.count
     }
 
     private func totalHoursText(for entries: [TimelineEntry]) -> String {
@@ -132,7 +149,7 @@ struct TimelineView: View {
         let calendar = Calendar.current
         let ascendingYears = Array(years.reversed())
         return ascendingYears.map { year in
-            let matches = allGames.filter { $0.activityDate(inYear: year, calendar: calendar) != nil }
+            let matches = playedGames.filter { $0.activityDate(inYear: year, calendar: calendar) != nil }
             let completed = matches.filter {
                 $0.status == .completed && $0.finishedAt.map { calendar.component(.year, from: $0) == year } == true
             }.count
@@ -181,21 +198,25 @@ struct TimelineView: View {
     }
 
     var body: some View {
-        @Bindable var coordinator = coordinator
         let years = availableYears
         let entries = timelineEntries
         let topRated = topRatedEntries(from: entries)
+        let horizontalMargin: CGFloat = isExpandedCanvas ? 28 : 20
 
-        AdaptiveGameSplit(selectedGameID: $coordinator.selectedGameID, allGames: allGames) {
+        AdaptiveCanvasBrowser(
+            selectedGameID: $selectedGameID,
+            allGames: allGames
+        ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     yearPicker(years: years)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 4)
+                        .gvHeaderRow()
+                        .padding(.horizontal, horizontalMargin)
+                        .padding(.top, GVHeaderRow.topInset)
                         .padding(.bottom, 12)
 
                     summaryStrip(entries: entries)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, horizontalMargin)
 
                     if entries.isEmpty {
                         ContentUnavailableView(
@@ -214,10 +235,34 @@ struct TimelineView: View {
                         timelineSection(entries: entries)
                     }
                 }
+                .frame(maxWidth: isExpandedCanvas ? 860 : .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
-            .background(Color.gvBackground)
+            .gvToolbarFade()
+            .background { CanvasCoverWash(urlString: inspectedCoverURLString) }
             .gvTabTitle(selectedYear.map(String.init) ?? "All Time")
         }
+    }
+
+    private func selectGame(_ id: UUID) {
+        if isExpandedCanvas {
+            let isOpeningOrClosing = selectedGameID == nil || selectedGameID == id
+            let anim = isOpeningOrClosing ? Motion.panel : Motion.fade
+            withAnimation(Motion.resolve(anim, reduceMotion: reduceMotion)) {
+                selectedGameID = (selectedGameID == id) ? nil : id
+            }
+        } else {
+            selectedGameID = id
+        }
+    }
+
+    /// Tints the canvas only while a game is open beside the list; an unselected list stays neutral.
+    private var inspectedCoverURLString: String? {
+        allGames.first { isInspected($0) }?.coverURLString
+    }
+
+    private func isInspected(_ game: GameEntry) -> Bool {
+        false
     }
 
     private func yearPicker(years: [Int]) -> some View {
@@ -244,35 +289,55 @@ struct TimelineView: View {
     private func yearPill(label: String, isActive: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.caption.weight(.medium))
+                .font(.footnote.weight(isActive ? .semibold : .medium))
                 .monospacedDigit()
                 .foregroundStyle(isActive ? Color.gvBackground : Color.secondary)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(isActive ? Color.primary : Color.clear))
-                .overlay(Capsule().strokeBorder(isActive ? Color.primary : Color.gvBorder, lineWidth: 1))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(isActive ? Color.primary : Color.gvCardBackground))
+                .overlay(Capsule().strokeBorder(isActive ? Color.primary : Color.gvBorder, lineWidth: 0.75))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
     }
 
     private func summaryStrip(entries: [TimelineEntry]) -> some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 0) {
-                metricCell(value: "\(finishedCount)", label: "Finished")
-                metricCell(value: "\(entries.count)", label: "Played")
-                metricCell(value: totalHoursText(for: entries), label: "Hours")
-                metricCell(value: averageRatingText(for: entries), label: "Avg / 10")
-            }
-            .padding(.vertical, 14)
-            Divider()
+        HStack(spacing: 0) {
+            metricCell(value: "\(finishedCount)", label: "Finished", valueColor: GameStatus.completed.tintColor)
+            summaryDivider
+            metricCell(value: "\(entries.count)", label: "Played")
+            summaryDivider
+            metricCell(value: totalHoursText(for: entries), label: "Hours")
+            summaryDivider
+            metricCell(value: averageRatingText(for: entries), label: "Avg / 10")
         }
+        .padding(.vertical, 13)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.gvCardBackground)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.gvBorder, lineWidth: 0.5)
+        )
+        .shadow(
+            color: .black.opacity(colorScheme == .dark ? 0.22 : 0.05),
+            radius: 5,
+            x: 0,
+            y: 2
+        )
     }
 
-    private func metricCell(value: String, label: String) -> some View {
+    private var summaryDivider: some View {
+        Rectangle()
+            .fill(Color.gvSeparator)
+            .frame(width: 0.5, height: 28)
+    }
+
+    private func metricCell(value: String, label: String, valueColor: Color = .primary) -> some View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.title2.weight(.bold))
+                .foregroundStyle(valueColor)
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Text(label)
@@ -289,10 +354,9 @@ struct TimelineView: View {
             } else {
                 yearlyActivityChart(years: years)
             }
-            Divider()
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
+        .padding(.horizontal, isExpandedCanvas ? 28 : 20)
+        .padding(.top, isExpandedCanvas ? 28 : 20)
     }
 
     private func monthlyActivityChart(entries: [TimelineEntry]) -> some View {
@@ -300,12 +364,19 @@ struct TimelineView: View {
         let maxCount = max(1, buckets.map(\.count).max() ?? 1)
         let activeMonths = buckets.filter { $0.count > 0 }.count
         let symbols = Calendar.current.veryShortMonthSymbols
+        let selectedBucketCount = selectedMonth.flatMap { m in buckets.first(where: { $0.month == m })?.count } ?? 0
+        let maxBarHeight: CGFloat = isExpandedCanvas ? 64 : 48
+        let barWidth: CGFloat = isExpandedCanvas ? 18 : 12
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(selectedMonth.map(monthName(for:)) ?? "Monthly Activity")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Text(
+                    selectedMonth.map {
+                        "\(monthName(for: $0)) · \(selectedBucketCount) \(selectedBucketCount == 1 ? "game" : "games")"
+                    } ?? "Monthly Activity"
+                )
+                    .font(isExpandedCanvas ? .title3.weight(.bold) : .headline)
+                    .foregroundStyle(.primary)
                 Spacer()
                 if selectedMonth != nil {
                     Button("Show All") {
@@ -319,43 +390,54 @@ struct TimelineView: View {
                 } else {
                     Text("\(activeMonths) active \(activeMonths == 1 ? "month" : "months")")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
 
-            HStack(alignment: .bottom, spacing: 5) {
-                ForEach(buckets) { bucket in
-                    let isSelected = selectedMonth == bucket.month
-                    let barHeight: CGFloat = bucket.count > 0
-                        ? max(8, 40 * CGFloat(bucket.count) / CGFloat(maxCount))
-                        : 3
-                    let symbol = bucket.month - 1 < symbols.count ? symbols[bucket.month - 1] : ""
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 5) {
+                    ForEach(buckets) { bucket in
+                        let isSelected = selectedMonth == bucket.month
+                        let barHeight: CGFloat = bucket.count > 0
+                            ? max(8, maxBarHeight * CGFloat(bucket.count) / CGFloat(maxCount))
+                            : 3
 
-                    Button {
-                        guard bucket.count > 0 else { return }
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            selectedMonth = isSelected ? nil : bucket.month
-                        }
-                    } label: {
-                        VStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        Button {
+                            guard bucket.count > 0 else { return }
+                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                                selectedMonth = isSelected ? nil : bucket.month
+                            }
+                        } label: {
+                            UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
                                 .fill(monthlyBarColor(bucket: bucket, isSelected: isSelected))
-                                .frame(width: 12, height: barHeight)
-                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .bottom)
-
-                            Text(symbol)
-                                .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
-                                .foregroundStyle(
-                                    isSelected
-                                        ? Color.accentColor
-                                        : (bucket.count > 0 ? Color.secondary : Color.primary.opacity(0.28))
-                                )
+                                .frame(width: barWidth, height: barHeight)
+                                .frame(maxWidth: .infinity, minHeight: maxBarHeight, alignment: .bottom)
+                                .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(monthName(for: bucket.month)), \(bucket.count) \(bucket.count == 1 ? "game" : "games")")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(monthName(for: bucket.month)), \(bucket.count) \(bucket.count == 1 ? "game" : "games")")
+                }
+
+                Rectangle()
+                    .fill(Color.gvSeparator)
+                    .frame(height: 0.5)
+
+                HStack(spacing: 5) {
+                    ForEach(buckets) { bucket in
+                        let isSelected = selectedMonth == bucket.month
+                        let symbol = bucket.month - 1 < symbols.count ? symbols[bucket.month - 1] : ""
+                        Text(symbol)
+                            .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
+                            .padding(.top, 6)
+                            .foregroundStyle(
+                                isSelected
+                                    ? Color.accentColor
+                                    : (bucket.count > 0 ? Color.secondary : Color.primary.opacity(0.28))
+                            )
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
             .padding(.bottom, 14)
@@ -366,16 +448,16 @@ struct TimelineView: View {
 
     private func monthlyBarColor(bucket: MonthBucket, isSelected: Bool) -> Color {
         if isSelected {
-            return Color.accentColor
+            return bucket.completedCount > 0 ? GameStatus.completed.tintColor : GameStatus.playing.tintColor
         }
         if selectedMonth != nil {
             return Color.primary.opacity(bucket.count > 0 ? 0.20 : 0.08)
         }
         if bucket.completedCount > 0 {
-            return Color.accentColor
+            return GameStatus.completed.tintColor
         }
         if bucket.count > 0 {
-            return Color.primary.opacity(0.45)
+            return GameStatus.playing.tintColor
         }
         return Color.gvTrack
     }
@@ -385,54 +467,65 @@ struct TimelineView: View {
         let maxCount = max(1, buckets.map(\.count).max() ?? 1)
         let useShortLabel = buckets.count > 6
         let needsHorizontalScroll = buckets.count > 8
+        let maxBarHeight: CGFloat = isExpandedCanvas ? 64 : 48
+        let barWidth: CGFloat = isExpandedCanvas ? 20 : 14
 
-        let barsRow = HStack(alignment: .bottom, spacing: 8) {
-            ForEach(buckets) { bucket in
-                let barHeight: CGFloat = bucket.count > 0
-                    ? max(8, 40 * CGFloat(bucket.count) / CGFloat(maxCount))
-                    : 3
-                let label = useShortLabel
-                    ? String(format: "'%02d", bucket.year % 100)
-                    : String(bucket.year)
+        let barsRow = VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(buckets) { bucket in
+                    let barHeight: CGFloat = bucket.count > 0
+                        ? max(8, maxBarHeight * CGFloat(bucket.count) / CGFloat(maxCount))
+                        : 3
 
-                Button {
-                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                        selectedYear = bucket.year
-                        selectedMonth = nil
-                    }
-                } label: {
-                    VStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    Button {
+                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                            selectedYear = bucket.year
+                            selectedMonth = nil
+                        }
+                    } label: {
+                        UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
                             .fill(
                                 bucket.completedCount > 0
-                                    ? Color.accentColor
-                                    : (bucket.count > 0 ? Color.primary.opacity(0.45) : Color.gvTrack)
+                                    ? GameStatus.completed.tintColor
+                                    : (bucket.count > 0 ? GameStatus.playing.tintColor : Color.gvTrack)
                             )
-                            .frame(width: 14, height: barHeight)
-                            .frame(maxWidth: needsHorizontalScroll ? nil : .infinity, minHeight: 40, alignment: .bottom)
-
-                        Text(label)
-                            .font(.system(size: 10, weight: .regular))
-                            .monospacedDigit()
-                            .foregroundStyle(bucket.count > 0 ? Color.secondary : Color.primary.opacity(0.28))
+                            .frame(width: barWidth, height: barHeight)
+                            .frame(minWidth: needsHorizontalScroll ? 34 : nil, maxWidth: needsHorizontalScroll ? nil : .infinity, minHeight: maxBarHeight, alignment: .bottom)
+                            .contentShape(Rectangle())
                     }
-                    .frame(minWidth: needsHorizontalScroll ? 34 : nil)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(bucket.year), \(bucket.count) \(bucket.count == 1 ? "game" : "games")")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(bucket.year), \(bucket.count) \(bucket.count == 1 ? "game" : "games")")
+            }
+
+            Rectangle()
+                .fill(Color.gvSeparator)
+                .frame(height: 0.5)
+
+            HStack(spacing: 8) {
+                ForEach(buckets) { bucket in
+                    let label = useShortLabel
+                        ? String(format: "'%02d", bucket.year % 100)
+                        : String(bucket.year)
+                    Text(label)
+                        .font(.system(size: 10, weight: .regular))
+                        .padding(.top, 6)
+                        .monospacedDigit()
+                        .foregroundStyle(bucket.count > 0 ? Color.secondary : Color.primary.opacity(0.28))
+                        .frame(minWidth: needsHorizontalScroll ? 34 : nil, maxWidth: needsHorizontalScroll ? nil : .infinity)
+                }
             }
         }
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Activity by Year")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(isExpandedCanvas ? .title3.weight(.bold) : .headline)
+                    .foregroundStyle(.primary)
                 Spacer()
                 Text("\(years.count) \(years.count == 1 ? "year" : "years")")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
 
@@ -450,42 +543,51 @@ struct TimelineView: View {
     }
 
     private func highlightsSection(entries: [TimelineEntry]) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
+        let horizontalMargin: CGFloat = isExpandedCanvas ? 28 : 20
+        let coverWidth: CGFloat = isExpandedCanvas ? 96 : 72
+        let coverCornerRadius: CGFloat = isExpandedCanvas ? 10 : 8
+        let coverSpacing: CGFloat = isExpandedCanvas ? 16 : 12
+
+        return VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Top Rated")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(isExpandedCanvas ? .title3.weight(.bold) : .headline)
+                    .foregroundStyle(.primary)
                 Spacer()
                 Text("Best of \(selectedYear.map(String.init) ?? "All Time")")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, horizontalMargin)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: coverSpacing) {
                     ForEach(entries) { entry in
-                        let isSelected = coordinator.selectedGameID == entry.game.id
+                        let isSelected = isInspected(entry.game)
                         Button {
-                            coordinator.selectedGameID = entry.game.id
+                            selectGame(entry.game.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 CoverPosterView(
                                     title: entry.game.title,
                                     urlString: entry.game.coverURLString,
-                                    width: 68,
-                                    cornerRadius: 7
+                                    width: coverWidth,
+                                    cornerRadius: coverCornerRadius,
+                                    elevation: .subtle
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    RoundedRectangle(cornerRadius: coverCornerRadius, style: .continuous)
                                         .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                                        .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: isSelected)
                                 )
+                                .gvGrowSource(entry.game.id, .cover)
 
                                 Text(entry.game.title)
-                                    .font(.caption2.weight(.medium))
+                                    .font((isExpandedCanvas ? Font.caption : Font.caption2).weight(.medium))
                                     .foregroundStyle(.primary)
-                                    .lineLimit(1)
+                                    .lineLimit(3)
+                                    .multilineTextAlignment(.leading)
 
                                 if let rating = entry.game.rating {
                                     HStack(spacing: 3) {
@@ -499,19 +601,25 @@ struct TimelineView: View {
                                     }
                                 }
                             }
-                            .frame(width: 68, alignment: .leading)
+                            .frame(width: coverWidth, alignment: .leading)
                         }
                         .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, horizontalMargin)
             }
-
-            Divider()
-                .padding(.horizontal, 20)
-                .padding(.top, 3)
+            .mask {
+                // Fade the shelf's trailing edge so a partial cover reads as "more", not as a clipping bug.
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: horizontalMargin * 1.5)
+                }
+                .padding(.vertical, -12)
+            }
         }
-        .padding(.top, 16)
+        .padding(.top, isExpandedCanvas ? 14 : 10)
+        .padding(.bottom, isExpandedCanvas ? 18 : 12)
     }
 
     private func timelineSection(entries: [TimelineEntry]) -> some View {
@@ -535,7 +643,8 @@ struct TimelineView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, isExpandedCanvas ? 24 : 16)
+        .padding(.trailing, isExpandedCanvas ? 28 : 20)
         .padding(.top, 6)
         .padding(.bottom, 32)
     }
@@ -590,12 +699,14 @@ struct TimelineView: View {
     }
 
     private func timelineEventRow(game: GameEntry, date: Date, isVeryLastEntry: Bool) -> some View {
-        let isSelected = coordinator.selectedGameID == game.id
+        let isSelected = isInspected(game)
         let dayNumber = Calendar.current.component(.day, from: date)
         let monthAbbrev = date.formatted(.dateTime.month(.abbreviated)).uppercased()
         let meta = rowMeta(for: game)
         let trimmedReview = game.reviewText.trimmingCharacters(in: .whitespacesAndNewlines)
         let motionReduced = reduceMotion
+        let coverWidth: CGFloat = isExpandedCanvas ? 66 : 54
+        let coverCornerRadius: CGFloat = isExpandedCanvas ? 8 : 7
 
         return HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .trailing, spacing: 0) {
@@ -612,64 +723,99 @@ struct TimelineView: View {
             .padding(.top, 14)
 
             statusNode(for: game.status)
+                .accessibilityElement()
+                .accessibilityLabel(game.status.displayName)
                 .scaleEffect(isSelected && !reduceMotion ? 1.2 : 1.0)
                 .animation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion), value: isSelected)
                 .frame(width: 22)
                 .padding(.top, 19)
 
             HStack(alignment: .top, spacing: 11) {
-                CoverPosterView(title: game.title, urlString: game.coverURLString, width: 54, cornerRadius: 7)
+                CoverPosterView(
+                    title: game.title,
+                    urlString: game.coverURLString,
+                    width: coverWidth,
+                    cornerRadius: coverCornerRadius,
+                    elevation: isExpandedCanvas ? .subtle : .none
+                )
+                .gvGrowSource(game.id, .cover)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(game.title)
-                            .font(.subheadline.weight(.semibold))
+                            .font((isExpandedCanvas ? Font.body : Font.subheadline).weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(2)
                         Spacer(minLength: 4)
-                        statusCue(for: game.status)
+                        if !isExpandedCanvas {
+                            statusCue(for: game.status)
+                        }
                     }
 
                     if !meta.isEmpty {
                         Text(meta)
-                            .font(.caption)
+                            .font(isExpandedCanvas ? .subheadline : .caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
 
-                    if let rating = game.rating {
+                    if !isExpandedCanvas, let rating = game.rating {
                         HStack(spacing: 5) {
-                            ReadOnlyStarsView(rating: rating, starSize: 9, spacing: 1.5)
+                            ReadOnlyStarsView(rating: rating, starSize: 8.5, spacing: 1)
                             Text("\(rating)/10")
                                 .font(.caption2.weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
 
                     if !trimmedReview.isEmpty {
                         Text(trimmedReview)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(2.5)
-                            .lineLimit(3)
-                            .padding(.leading, 8)
+                            .font(isExpandedCanvas ? .callout : .caption)
+                            .foregroundStyle(isExpandedCanvas ? AnyShapeStyle(Color.primary.opacity(0.82)) : AnyShapeStyle(.secondary))
+                            .lineSpacing(isExpandedCanvas ? 3.5 : 2.5)
+                            .lineLimit(isExpandedCanvas ? 6 : 3)
+                            .padding(.leading, isExpandedCanvas ? 11 : 8)
                             .overlay(alignment: .leading) {
                                 Capsule()
-                                    .fill(Color.primary.opacity(0.18))
+                                    .fill((game.rating ?? 0) >= 9 ? Color.gvStar.opacity(0.55) : Color.primary.opacity(0.18))
                                     .frame(width: 2)
                             }
-                            .padding(.top, 2)
+                            .padding(.top, isExpandedCanvas ? 5 : 2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+                if isExpandedCanvas {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        if let rating = game.rating {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Image(systemName: "star.fill")
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.gvStar)
+                                Text("\(rating)")
+                                    .font(.title3.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.primary)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Rated \(rating) out of 10")
+                        }
+                        statusCue(for: game.status)
+                    }
+                    .fixedSize()
+                    .padding(.leading, 16)
+                }
             }
             .padding(.vertical, 10)
-            .padding(.horizontal, 9)
+            .padding(.leading, 9)
+            .padding(.trailing, isExpandedCanvas ? 0 : 9)
             .background(
                 isSelected ? Color.gvSecondaryBackground : Color.clear,
                 in: RoundedRectangle(cornerRadius: 10, style: .continuous)
             )
+            .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: isSelected)
             .padding(.vertical, 4)
             .padding(.leading, 6)
             .scrollTransition(.interactive, axis: .vertical) { content, phase in
@@ -679,7 +825,7 @@ struct TimelineView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
-                coordinator.selectedGameID = game.id
+                selectGame(game.id)
             }
         }
         .background(alignment: .leading) {
@@ -702,24 +848,24 @@ struct TimelineView: View {
             switch status {
             case .completed:
                 Circle()
-                    .fill(Color.accentColor)
+                    .fill(status.tintColor)
                     .frame(width: 10, height: 10)
             case .playing:
                 ZStack {
                     Circle()
-                        .strokeBorder(Color.accentColor, lineWidth: 2)
+                        .strokeBorder(status.tintColor, lineWidth: 2)
                         .frame(width: 10, height: 10)
                     Circle()
-                        .fill(Color.accentColor)
+                        .fill(status.tintColor)
                         .frame(width: 4, height: 4)
                 }
             case .onHold:
                 Circle()
-                    .strokeBorder(Color.secondary, lineWidth: 1.75)
+                    .strokeBorder(status.tintColor, lineWidth: 1.75)
                     .frame(width: 10, height: 10)
             case .dropped, .queued:
                 Circle()
-                    .fill(Color.secondary.opacity(0.5))
+                    .fill(status.tintColor.opacity(0.75))
                     .frame(width: 8, height: 8)
             }
         }
@@ -729,22 +875,20 @@ struct TimelineView: View {
     private func statusCue(for status: GameStatus) -> some View {
         switch status {
         case .completed:
-            Image(systemName: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(Color.accentColor)
-                .accessibilityLabel("Completed")
+            // The filled spine node already marks completion.
+            EmptyView()
         case .playing:
             Text("Playing")
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(status.tintColor)
         case .onHold:
             Text("On Hold")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(status.tintColor)
         case .dropped:
             Text("Dropped")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(status.tintColor)
         case .queued:
             EmptyView()
         }
@@ -772,11 +916,7 @@ struct TimelineView: View {
     }
 
     private func rowMeta(for game: GameEntry) -> String {
-        var parts: [String] = []
-        if !game.platform.isEmpty { parts.append(game.platform) }
-        if game.totalPlaytimeSeconds > 0 {
-            parts.append(DurationFormatter.hoursCompact(seconds: game.totalPlaytimeSeconds))
-        }
-        return parts.joined(separator: " · ")
+        guard game.totalPlaytimeSeconds > 0 else { return "" }
+        return DurationFormatter.hoursCompact(seconds: game.totalPlaytimeSeconds)
     }
 }

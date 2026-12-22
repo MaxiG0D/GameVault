@@ -1,0 +1,548 @@
+import CoreImage
+import SwiftData
+import SwiftUI
+
+#if os(macOS)
+import AppKit
+private typealias GrowPlatformView = NSView
+#else
+import UIKit
+private typealias GrowPlatformView = UIView
+#endif
+
+/// The pieces of a card that travel into the detail view.
+enum GrowPart: Hashable {
+    case card, cover
+}
+
+/// Where each card is on screen. It is only asked when a detail view opens or closes, so scrolling costs nothing.
+@MainActor @Observable
+final class GrowSources {
+    /// Set while a game's cover is away being the detail view. One per game, so only that card redraws.
+    @Observable
+    final class Away {
+        var isAway = false
+    }
+
+    @ObservationIgnored private var flags: [UUID: Away] = [:]
+    /// Fades the page out behind the open game.
+    var isPageHidden = false
+    /// Where the page starts on screen, below the navigation bar.
+    var pageTop: CGFloat = 0
+
+    func away(_ id: UUID) -> Away {
+        if let flag = flags[id] { return flag }
+        let flag = Away()
+        flags[id] = flag
+        return flag
+    }
+
+    func setAway(_ id: UUID?) {
+        for (key, flag) in flags where flag.isAway != (key == id) {
+            flag.isAway = key == id
+        }
+        if let id { away(id).isAway = true }
+    }
+
+    private struct Key: Hashable {
+        let id: UUID
+        let part: GrowPart
+    }
+
+    private struct Weak {
+        weak var view: GrowPlatformView?
+    }
+
+    @ObservationIgnored private var anchors: [Key: [Weak]] = [:]
+    @ObservationIgnored fileprivate weak var canvas: GrowPlatformView?
+
+    fileprivate func register(_ view: GrowPlatformView, id: UUID, part: GrowPart) {
+        let key = Key(id: id, part: part)
+        var list = anchors[key, default: []].filter { $0.view != nil && $0.view !== view }
+        list.append(Weak(view: view))
+        anchors[key] = list
+    }
+
+    /// The part's frame in the canvas, or nil when it is scrolled away or gone.
+    func frame(id: UUID, part: GrowPart) -> CGRect? {
+        guard let canvas, let window = canvas.window else { return nil }
+        for anchor in anchors[Key(id: id, part: part)] ?? [] {
+            guard let view = anchor.view, view.window === window, !view.bounds.isEmpty else { continue }
+            let rect = view.convert(view.bounds, to: canvas)
+            if rect.intersects(canvas.bounds) { return rect }
+        }
+        return nil
+    }
+}
+
+#if os(macOS)
+private struct GrowAnchor: NSViewRepresentable {
+    let register: (NSView) -> Void
+
+    final class PassthroughView: NSView {
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> PassthroughView { PassthroughView() }
+    func updateNSView(_ view: PassthroughView, context: Context) { register(view) }
+}
+#else
+private struct GrowAnchor: UIViewRepresentable {
+    let register: (UIView) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { register(view) }
+}
+#endif
+
+private struct GrowSourceModifier: ViewModifier {
+    let id: UUID
+    let part: GrowPart
+
+    @Environment(GrowSources.self) private var sources: GrowSources?
+
+    func body(content: Content) -> some View {
+        // Only the cover leaves its card. The rest stays put under the growing surface.
+        let isAway = part == .cover && sources?.away(id).isAway == true
+        content
+            .background {
+                if let sources {
+                    GrowAnchor { sources.register($0, id: id, part: part) }
+                }
+            }
+            .opacity(isAway ? 0 : 1)
+            .animation(nil, value: isAway)
+    }
+}
+
+/// How the detail view tells the overlay where the travelling pieces land.
+struct GrowSlots {
+    static let space = "gv.grow"
+
+    var isFlying: Bool
+    /// The sessions sit under the cover, so they wait until it has all but landed.
+    var showsSessions: Bool
+    /// Given by the card: a size relative to the container never settles inside a scaled view.
+    var coverWidth: CGFloat
+    var flyingParts: Set<GrowPart>
+    var report: (GrowPart, CGRect) -> Void
+}
+
+extension View {
+    func gvGrowSource(_ id: UUID, _ part: GrowPart) -> some View {
+        modifier(GrowSourceModifier(id: id, part: part))
+    }
+
+    @ViewBuilder
+    func gvGrowSlot(_ slots: GrowSlots?, _ part: GrowPart) -> some View {
+        if let slots {
+            self
+                .opacity(slots.isFlying && slots.flyingParts.contains(part) ? 0 : 1)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named(GrowSlots.space))
+                } action: {
+                    slots.report(part, $0)
+                }
+        } else {
+            self
+        }
+    }
+}
+
+private extension CGRect {
+    func isClose(to other: CGRect?) -> Bool {
+        guard let other else { return false }
+        return abs(minX - other.minX) < 1 && abs(minY - other.minY) < 1
+            && abs(width - other.width) < 1 && abs(height - other.height) < 1
+    }
+}
+
+private func mix(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
+
+private func mix(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
+    CGRect(x: mix(a.minX, b.minX, t), y: mix(a.minY, b.minY, t), width: mix(a.width, b.width, t), height: mix(a.height, b.height, t))
+}
+
+/// 0 below `from`, 1 above `to`, eased between.
+private func ramp(_ t: CGFloat, _ from: CGFloat, _ to: CGFloat) -> CGFloat {
+    let x = min(1, max(0, (t - from) / (to - from)))
+    return x * x * (3 - 2 * x)
+}
+
+/// The card surface and everything on it, at one point of the way from the tapped card to the full view. Every
+/// opacity comes from the position, so nothing runs on its own clock and closing is opening played backwards.
+private struct GrowCard: ViewModifier, @MainActor Animatable {
+    /// Where the surface starts.
+    let surface: CGRect
+    /// Where the whole view would sit for its cover to land exactly on the tapped one. It zooms from there, in step
+    /// with the flying cover, so the cover never runs over the text.
+    let zoom: CGRect
+    let to: CGRect
+    /// Whether the surface starts as a card on the page, rather than around a lone cover.
+    let hasCard: Bool
+    let backdrop: CGImage?
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let rect = mix(surface, to, progress)
+        // From a card, the view zooms in step with the flying cover. From a lone cover, that would hang the view off
+        // the card, so it grows out of the cover's trailing edge instead. Its text then keeps exactly clear of the
+        // cover, and nothing is cut off at the card's edge.
+        let bud = CGRect(x: surface.maxX, y: surface.minY, width: 0, height: 0)
+        let view = mix(hasCard ? zoom : bud, to, progress)
+        let scale = max(view.width / max(to.width, 1), 0.01)
+        let shape = RoundedRectangle(cornerRadius: mix(14, 28, progress), style: .continuous)
+
+        content
+            .frame(width: to.width, height: to.height)
+            .coordinateSpace(.named(GrowSlots.space))
+            .scaleEffect(scale, anchor: .topLeading)
+            .offset(x: view.minX - rect.minX, y: view.minY - rect.minY)
+            .opacity(hasCard ? ramp(progress, 0.1, 0.55) : ramp(progress, 0.22, 0.62))
+            .frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: .topLeading)
+            .background { GrowBackdrop(image: backdrop) }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Color.primary.opacity(0.11), lineWidth: 1) }
+            // Gone before the spring's last few points, so nothing lingers around the landed cover.
+            .opacity(hasCard ? ramp(progress, 0, 0.3) : ramp(progress, 0.04, 0.45))
+            .offset(x: rect.minX, y: rect.minY)
+    }
+}
+
+/// Fills whatever size the card is at that moment. The blur is baked into the image, so it costs nothing to resize.
+private struct GrowBackdrop: View {
+    let image: CGImage?
+
+    var body: some View {
+        Color.gvCardBackground
+            .overlay {
+                if let image {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .overlay {
+                if image != nil {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.42), location: 0),
+                            .init(color: .black.opacity(0.55), location: 0.34),
+                            .init(color: Color.gvCardBackground, location: 0.72)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+            }
+            .clipped()
+    }
+}
+
+/// A blurred copy of a cover, small enough to make in a few milliseconds, off the main thread.
+private enum GrowBlur {
+    nonisolated(unsafe) private static let cache = NSCache<NSString, CGImage>()
+    /// Creating one costs far more than using it, so there is a single one, made before the first opening.
+    private static let context = CIContext()
+
+    static func cached(_ key: String) -> CGImage? { cache.object(forKey: key as NSString) }
+
+    static func warmUp() {
+        Task.detached(priority: .utility) { _ = context }
+    }
+
+    static func make(_ source: CGImage, key: String) async -> CGImage? {
+        await Task.detached(priority: .userInitiated) {
+            let input = CIImage(cgImage: source)
+            let scale = 64 / input.extent.width
+            let small = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            let output = small.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: small.extent)
+            guard let result = context.createCGImage(output, from: small.extent) else { return nil }
+            cache.setObject(result, forKey: key as NSString)
+            return result
+        }.value
+    }
+}
+
+/// The cover on its way between its card and the detail view.
+private struct GrowCover: View, @MainActor Animatable {
+    let title: String
+    let urlString: String?
+    let badge: String?
+    let from: CGRect
+    let to: CGRect
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let rect = mix(from, to, progress)
+        let fromRadius: CGFloat = from.width > 90 ? 10 : 7
+        let radius = max(0, mix(fromRadius, 16, progress))
+        let lift = min(1, max(0, progress))
+
+        CoverPosterView(title: title, urlString: urlString, width: max(rect.width, 1), cornerRadius: radius, badgeText: badge)
+            .frame(width: max(rect.width, 1), height: max(rect.height, 1))
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Color.gvSecondaryBackground)
+                    .shadow(color: .black.opacity(0.45 * lift), radius: 14 * lift, y: 7 * lift)
+            }
+            .offset(x: rect.minX, y: rect.minY)
+            .allowsHitTesting(false)
+    }
+}
+
+/// The open game, grown out of its card to fill the canvas inside the safe area.
+struct GrowDetailOverlay: View {
+    let gameID: UUID?
+    let allGames: [GameEntry]
+    let sources: GrowSources
+    let onClose: () -> Void
+
+    @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var shownID: UUID?
+    @State private var origin: [GrowPart: CGRect] = [:]
+    /// Where the cover lands, measured inside the card.
+    @State private var coverSlot: CGRect?
+    @State private var canvasSize: CGSize = .zero
+    /// The Duo has a strip of buttons down the trailing side, which already leaves a margin there.
+    @State private var hasSideStrip = false
+    @State private var canvasTop: CGFloat = 0
+    @State private var progress: CGFloat = 0
+    @State private var isFlying = false
+    @State private var hasStarted = false
+    @State private var generation = 0
+    @State private var backdrop: CGImage?
+    /// A new detail view for every opening, so it always reports where its cover lands.
+    @State private var opening = 0
+    @State private var showsSessions = false
+
+    /// 15% quicker than the mockup Max first saw.
+    private static let spring = Animation.spring(response: 0.45, dampingFraction: 0.88)
+
+    private var shownGame: GameEntry? {
+        allGames.first { $0.id == shownID }
+    }
+
+    /// The iPad's tab bar floats over the canvas, so the card starts below it.
+    private var barHeight: CGFloat {
+        #if os(iOS)
+        hasSideStrip ? 0 : max(0, sources.pageTop - canvasTop)
+        #else
+        0
+        #endif
+    }
+
+    private var cardRect: CGRect {
+        // With the strip, the card runs to the edge of the canvas and covers the toolbar all the way.
+        let available = canvasSize.width - (hasSideStrip ? 9 : 24)
+        let width = max(0, min(available, 1100))
+        let top = 12 + barHeight
+        return CGRect(x: 12 + (available - width) / 2, y: top, width: width, height: max(0, canvasSize.height - top - 12))
+    }
+
+    private var zoomRect: CGRect {
+        let card = cardRect
+        if let cover = origin[.cover], let slot = coverSlot, slot.width > 0 {
+            let scale = cover.width / slot.width
+            return CGRect(
+                x: cover.minX - slot.minX * scale,
+                y: cover.minY - slot.minY * scale,
+                width: card.width * scale,
+                height: card.height * scale
+            )
+        }
+        return origin[.card] ?? card.insetBy(dx: card.width * 0.04, dy: card.height * 0.04)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+                .background { GrowAnchor { sources.canvas = $0 } }
+                .allowsHitTesting(false)
+
+            if let game = shownGame, canvasSize != .zero {
+                // The page itself fades out (see the browser), this only catches taps around the card.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onClose)
+                    .allowsHitTesting(gameID != nil)
+
+                card(for: game)
+
+                if isFlying, let from = origin[.cover], let slot = coverSlot {
+                    GrowCover(
+                        title: game.title,
+                        urlString: game.coverURLString,
+                        badge: game.releaseCountdownLabel,
+                        from: from,
+                        to: slot.offsetBy(dx: cardRect.minX, dy: cardRect.minY),
+                        progress: progress
+                    )
+                }
+            }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { canvasSize = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { canvasTop = $0 }
+        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 40 } action: { hasSideStrip = $0 }
+        .onChange(of: gameID, initial: true) { _, id in
+            if let id {
+                prepare(id)
+            } else {
+                close()
+            }
+        }
+        .onChange(of: allGames.count) { _, _ in
+            if shownID != nil, shownGame == nil { finish() }
+        }
+        .task { GrowBlur.warmUp() }
+        .onDisappear {
+            sources.setAway(nil)
+            sources.isPageHidden = false
+        }
+    }
+
+    private func card(for game: GameEntry) -> some View {
+        // With cover art behind it, the card is a dark surface in both appearances, like the Now Playing card.
+        let isArtCard = backdrop != nil
+
+        return GameDetailView(
+            game: game,
+            isExpandedLayout: true,
+            onDeleteDismiss: onClose,
+            onCloseInspector: onClose,
+            grow: GrowSlots(isFlying: isFlying && origin[.cover] != nil, showsSessions: showsSessions, coverWidth: min(320, max(180, cardRect.width * 0.3)), flyingParts: [.cover]) { part, rect in
+                // Measured under a moving transform, so it jitters by fractions of a point. Following that would
+                // move the transform, which moves the measurement, forever.
+                guard part == .cover, !rect.isClose(to: coverSlot) else { return }
+                coverSlot = rect
+                startFlight()
+            }
+        )
+        .id(opening)
+        .modifier(
+            GrowCard(
+                surface: origin[.card] ?? origin[.cover] ?? zoomRect,
+                zoom: zoomRect,
+                to: cardRect,
+                hasCard: origin[.card] != nil,
+                backdrop: backdrop,
+                progress: progress
+            )
+        )
+        .environment(\.colorScheme, isArtCard ? .dark : colorScheme)
+        .allowsHitTesting(gameID != nil)
+    }
+
+    private func measure(_ id: UUID) -> [GrowPart: CGRect] {
+        guard !reduceMotion else { return [:] }
+        var frames: [GrowPart: CGRect] = [:]
+        for part in [GrowPart.card, .cover] {
+            frames[part] = sources.frame(id: id, part: part)
+        }
+        return frames
+    }
+
+    private func prepare(_ id: UUID) {
+        generation += 1
+        opening += 1
+        sources.setAway(nil)
+        origin = measure(id)
+        coverSlot = nil
+        progress = 0
+        isFlying = true
+        hasStarted = false
+        showsSessions = false
+        backdrop = nil
+        shownID = id
+        loadBackdrop(id)
+    }
+
+    private func loadBackdrop(_ id: UUID) {
+        guard coordinator.coverBackdropStyle != .off,
+              let urlString = allGames.first(where: { $0.id == id })?.coverURLString, !urlString.isEmpty
+        else { return }
+        if let ready = GrowBlur.cached(urlString) {
+            backdrop = ready
+            return
+        }
+        guard let image = CoverImageCache.shared.memoryCachedImage(for: urlString) else { return }
+        #if os(macOS)
+        let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        #else
+        let source = image.cgImage
+        #endif
+        // Ready within a frame or two, while the card surface is still all but invisible.
+        guard let source else { return }
+        let current = generation
+        Task {
+            let result = await GrowBlur.make(source, key: urlString)
+            if current == generation { backdrop = result }
+        }
+    }
+
+    /// Runs once the detail view has said where the cover lands.
+    private func startFlight() {
+        guard !hasStarted, gameID != nil else { return }
+        hasStarted = true
+        let current = generation
+        Task { @MainActor in
+            guard current == generation, let id = shownID else { return }
+            // Same frame as the flying cover appearing on top of it.
+            if origin[.cover] != nil { sources.setAway(id) }
+            withAnimation(reduceMotion ? Motion.fade : Self.spring, completionCriteria: .removed) {
+                progress = 1
+                sources.isPageHidden = true
+            } completion: {
+                if current == generation { isFlying = false }
+            }
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 200))
+            guard current == generation else { return }
+            withAnimation(.easeOut(duration: 0.2)) { showsSessions = true }
+        }
+    }
+
+    private func close() {
+        guard let id = shownID else { return }
+        generation += 1
+        let current = generation
+        guard shownGame != nil else { return finish() }
+
+        origin = measure(id)
+        isFlying = true
+        sources.setAway(origin[.cover] != nil ? id : nil)
+        withAnimation(.easeOut(duration: 0.1)) { showsSessions = false }
+        withAnimation(reduceMotion ? Motion.fade : Self.spring, completionCriteria: .removed) {
+            progress = 0
+            sources.isPageHidden = false
+        } completion: {
+            if current == generation { finish() }
+        }
+    }
+
+    private func finish() {
+        // The card's own cover returns in the same frame the flying one leaves, in the same place.
+        sources.setAway(nil)
+        sources.isPageHidden = false
+        shownID = nil
+        backdrop = nil
+    }
+}

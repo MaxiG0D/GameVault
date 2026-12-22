@@ -180,9 +180,6 @@ final class GameEntry {
         if let releaseYear {
             parts.append(String(releaseYear))
         }
-        if !platform.trimmingCharacters(in: .whitespaces).isEmpty {
-            parts.append(platform)
-        }
         return parts.joined(separator: " · ")
     }
 
@@ -296,6 +293,51 @@ final class GameEntry {
             if lastPlayedAt == nil { lastPlayedAt = finishedAt }
         case .dropped:
             if finishedAt == nil { finishedAt = now }
+        }
+    }
+}
+
+extension Sequence where Element == GameEntry {
+    /// Every queued game in stored priority order, released or not.
+    func queuedByPriority() -> [GameEntry] {
+        filter { $0.status == .queued }.sorted { lhs, rhs in
+            if lhs.queueOrder != rhs.queueOrder { return lhs.queueOrder < rhs.queueOrder }
+            return lhs.addedAt < rhs.addedAt
+        }
+    }
+
+    /// Queued games that can be played today, in priority order.
+    func readyQueue() -> [GameEntry] {
+        queuedByPriority().filter { !$0.isUnreleased }
+    }
+
+    /// Queued games that aren't out yet, soonest first.
+    func comingSoonQueue() -> [GameEntry] {
+        queuedByPriority().filter(\.isUnreleased).sorted { lhs, rhs in
+            let left = lhs.releaseDate ?? .distantFuture
+            let right = rhs.releaseDate ?? .distantFuture
+            if left != right { return left < right }
+            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+        }
+    }
+
+    /// Reorders the released games while every unreleased game keeps its own slot,
+    /// so it lands where it was ranked once it comes out.
+    func applyReadyQueueOrder(_ orderedIDs: [UUID]) {
+        let all = queuedByPriority()
+        let ready = all.filter { !$0.isUnreleased }
+        let byID = Dictionary(ready.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<UUID>()
+        var reordered = orderedIDs.compactMap { id in seen.insert(id).inserted ? byID[id] : nil }
+        reordered += ready.filter { !seen.contains($0.id) }
+
+        var next = reordered.makeIterator()
+        for (index, slot) in all.enumerated() {
+            guard let game = slot.isUnreleased ? slot : next.next() else { continue }
+            if game.queueOrder != index {
+                game.queueOrder = index
+                game.updatedAt = .now
+            }
         }
     }
 }

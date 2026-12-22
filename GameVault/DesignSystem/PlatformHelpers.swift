@@ -35,7 +35,7 @@ extension DarkTheme {
             if traits.userInterfaceStyle == .dark {
                 return UIColor(red: rgb.r, green: rgb.g, blue: rgb.b, alpha: 1)
             }
-            return .secondarySystemBackground
+            return UIColor(red: 0.847, green: 0.851, blue: 0.875, alpha: 1)
         }
     }
     #endif
@@ -45,30 +45,133 @@ private struct DynamicThemeColor: ShapeStyle, Hashable {
     enum Role: Hashable, Sendable {
         case background
         case secondaryBackground
+        case cardBackground
+        case frostedSurface
+        case frostedBorder
+        case groupedBackground
+        case groupedRowBackground
+        case border
+        case separator
+        case track
+        case star
+        case statusPlaying
+        case statusCompleted
+        case statusQueued
+        case statusOnHold
+        case statusDropped
     }
 
     let role: Role
 
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
         if environment.colorScheme == .dark {
-            let color = role == .background
-                ? environment.gvDarkTheme.darkBackgroundColor
-                : environment.gvDarkTheme.darkSecondaryBackgroundColor
+            let theme = environment.gvDarkTheme
+            let isOLED = theme == .oled
+            let color: Color
+            switch role {
+            case .background, .groupedBackground:
+                color = theme.darkBackgroundColor
+            case .secondaryBackground, .cardBackground, .groupedRowBackground:
+                color = theme.darkSecondaryBackgroundColor
+            case .frostedSurface:
+                switch theme {
+                case .charcoal:
+                    color = Color(red: 0.118, green: 0.118, blue: 0.140).opacity(0.68)
+                case .warm:
+                    color = Color(red: 0.137, green: 0.129, blue: 0.118).opacity(0.68)
+                case .oled:
+                    color = Color(red: 0.086, green: 0.086, blue: 0.098).opacity(0.74)
+                }
+            case .frostedBorder:
+                color = Color.white.opacity(0.18)
+            case .border:
+                color = Color.white.opacity(isOLED ? 0.16 : 0.12)
+            case .separator:
+                color = Color.white.opacity(isOLED ? 0.16 : 0.12)
+            case .track:
+                color = Color.white.opacity(isOLED ? 0.18 : 0.15)
+            case .star:
+                color = Color(red: 0.91, green: 0.69, blue: 0.24)
+            case .statusPlaying:
+                color = Color(red: 0.365, green: 0.612, blue: 1.000)
+            case .statusCompleted:
+                color = Color(red: 0.239, green: 0.820, blue: 0.549)
+            case .statusQueued:
+                color = Color(red: 0.604, green: 0.545, blue: 1.000)
+            case .statusOnHold:
+                color = Color(red: 0.949, green: 0.690, blue: 0.275)
+            case .statusDropped:
+                color = Color(red: 0.878, green: 0.478, blue: 0.518)
+            }
             return color.resolve(in: environment)
         }
 
-        #if canImport(UIKit)
-        let lightTraits = UITraitCollection(userInterfaceStyle: .light)
-        let base = role == .background
-            ? UIColor.systemBackground.resolvedColor(with: lightTraits)
-            : UIColor.secondarySystemBackground.resolvedColor(with: lightTraits)
-        return Color(uiColor: base).resolve(in: environment)
-        #else
-        let base = role == .background
-            ? Color(nsColor: .windowBackgroundColor)
-            : Color(nsColor: .controlBackgroundColor)
-        return base.resolve(in: environment)
-        #endif
+        let ink = Color(red: 0.11, green: 0.11, blue: 0.14)
+        let color: Color
+        switch role {
+        case .background:
+            color = Color(red: 0.906, green: 0.910, blue: 0.929) // #E7E8ED
+        case .secondaryBackground:
+            color = Color(red: 0.847, green: 0.851, blue: 0.875) // #D8D9DF
+        case .cardBackground, .groupedRowBackground:
+            color = Color(red: 0.976, green: 0.976, blue: 0.984) // #F9F9FB
+        case .frostedSurface:
+            color = Color.white.opacity(0.78)
+        case .frostedBorder, .border:
+            color = ink.opacity(0.11)
+        case .groupedBackground:
+            color = Color(red: 0.906, green: 0.910, blue: 0.929) // #E7E8ED
+        case .separator:
+            color = ink.opacity(0.12)
+        case .track:
+            color = ink.opacity(0.13)
+        case .star:
+            color = Color(red: 0.85, green: 0.60, blue: 0.11)
+        case .statusPlaying:
+            color = Color(red: 0.169, green: 0.424, blue: 0.902)
+        case .statusCompleted:
+            color = Color(red: 0.118, green: 0.557, blue: 0.353)
+        case .statusQueued:
+            color = Color(red: 0.420, green: 0.341, blue: 0.878)
+        case .statusOnHold:
+            color = Color(red: 0.784, green: 0.490, blue: 0.086)
+        case .statusDropped:
+            color = Color(red: 0.722, green: 0.322, blue: 0.361)
+        }
+        return color.resolve(in: environment)
+    }
+}
+
+extension GameStatus {
+    var tintColor: Color {
+        switch self {
+        case .playing: Color(DynamicThemeColor(role: .statusPlaying))
+        case .completed: Color(DynamicThemeColor(role: .statusCompleted))
+        case .queued: Color(DynamicThemeColor(role: .statusQueued))
+        case .onHold: Color(DynamicThemeColor(role: .statusOnHold))
+        case .dropped: Color(DynamicThemeColor(role: .statusDropped))
+        }
+    }
+
+    /// Fill for solid pills with white text. Stays deep in dark mode, where `tintColor` is too bright for white.
+    var solidFillColor: Color {
+        switch self {
+        case .playing: Color(red: 0.169, green: 0.424, blue: 0.902)
+        case .completed: Color(red: 0.118, green: 0.557, blue: 0.353)
+        case .queued: Color(red: 0.420, green: 0.341, blue: 0.878)
+        case .onHold: Color(red: 0.690, green: 0.420, blue: 0.060)
+        case .dropped: Color(red: 0.722, green: 0.322, blue: 0.361)
+        }
+    }
+
+    var bannerDotColor: Color {
+        switch self {
+        case .playing: Color(red: 0.490, green: 0.706, blue: 1.000)   // #7DB4FF
+        case .completed: Color(red: 0.290, green: 0.898, blue: 0.612) // #4AE59C
+        case .queued: Color(red: 0.706, green: 0.659, blue: 1.000)    // #B4A8FF
+        case .onHold: Color(red: 0.969, green: 0.765, blue: 0.384)    // #F7C362
+        case .dropped: Color(red: 0.941, green: 0.549, blue: 0.588)   // #F08C96
+        }
     }
 }
 
@@ -81,24 +184,40 @@ extension Color {
         Color(DynamicThemeColor(role: .secondaryBackground))
     }
 
+    static var gvCardBackground: Color {
+        Color(DynamicThemeColor(role: .cardBackground))
+    }
+
+    static var gvFrostedSurface: Color {
+        Color(DynamicThemeColor(role: .frostedSurface))
+    }
+
+    static var gvFrostedBorder: Color {
+        Color(DynamicThemeColor(role: .frostedBorder))
+    }
+
+    static var gvGroupedBackground: Color {
+        Color(DynamicThemeColor(role: .groupedBackground))
+    }
+
+    static var gvGroupedRowBackground: Color {
+        Color(DynamicThemeColor(role: .groupedRowBackground))
+    }
+
     static var gvSeparator: Color {
-        #if canImport(UIKit)
-        Color(.separator)
-        #else
-        Color(nsColor: .separatorColor)
-        #endif
+        Color(DynamicThemeColor(role: .separator))
     }
 
     static var gvStar: Color {
-        Color(red: 0.87, green: 0.62, blue: 0.14)
+        Color(DynamicThemeColor(role: .star))
     }
 
     static var gvBorder: Color {
-        Color.primary.opacity(0.10)
+        Color(DynamicThemeColor(role: .border))
     }
 
     static var gvTrack: Color {
-        Color.primary.opacity(0.12)
+        Color(DynamicThemeColor(role: .track))
     }
 }
 
@@ -112,16 +231,98 @@ extension Image {
     }
 }
 
+/// Keeps pointer hover inside one row, so scrolling under a resting pointer redraws that row and not the whole screen.
+struct GVHoverReader<Content: View>: View {
+    @ViewBuilder let content: (Bool) -> Content
+
+    @State private var isHovered = false
+
+    var body: some View {
+        content(isHovered)
+            #if os(macOS)
+            .onHover { isHovered = $0 }
+            #endif
+    }
+}
+
+/// The first row under the title bar (filters, year pills, section header) sits at the same height on every tab.
+enum GVHeaderRow {
+    static let height: CGFloat = 32
+    #if os(macOS)
+    static let topInset: CGFloat = 12
+    #else
+    static let topInset: CGFloat = 4
+    #endif
+}
+
 extension View {
+    func gvHeaderRow() -> some View {
+        frame(minHeight: GVHeaderRow.height)
+    }
+
     func gvThemeEnvironment(appearance: AppAppearance, darkTheme: DarkTheme) -> some View {
         self
             .environment(\.gvDarkTheme, darkTheme)
             .preferredColorScheme(appearance.colorScheme)
     }
 
+    @ViewBuilder
+    func gvGroupedFormStyle() -> some View {
+        #if os(iOS)
+        self
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.gvGroupedBackground)
+        #else
+        self
+            .formStyle(.grouped)
+        #endif
+    }
+
+    @ViewBuilder
+    func gvGroupedRowBackground() -> some View {
+        #if os(iOS)
+        self
+            .listRowBackground(Color.gvGroupedRowBackground)
+        #else
+        self
+        #endif
+    }
+
+    /// Dissolves scrolling content under the transparent macOS toolbar so covers never collide with the tab bar.
+    @ViewBuilder
+    func gvToolbarFade() -> some View {
+        #if os(macOS)
+        self
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .clear, location: 0.55),
+                            .init(color: .black, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 60)
+                    Color.black
+                }
+                .ignoresSafeArea()
+            }
+        #else
+        self
+        #endif
+    }
+
     func gvTabTitle(_ title: String) -> some View {
         self
             .navigationTitle(title)
+            #if os(macOS)
+            // The floating tab bar already names the screen; keep the title for the Window menu only.
+            .toolbar(removing: .title)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            #endif
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -3,6 +3,7 @@ import SwiftUI
 struct ThinProgressBar: View {
     let fraction: Double
     var height: CGFloat = 2.5
+    var tint: Color = .primary
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -16,7 +17,7 @@ struct ThinProgressBar: View {
                 Capsule()
                     .fill(Color.gvTrack)
                 Capsule()
-                    .fill(Color.primary)
+                    .fill(tint)
                     .frame(width: proxy.size.width * clamped)
                     .animation(Motion.resolve(Motion.progress, reduceMotion: reduceMotion), value: clamped)
             }

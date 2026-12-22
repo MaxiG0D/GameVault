@@ -87,6 +87,17 @@ actor IGDBClient {
         return games.map { $0.withTimeToBeat(ttbMap[$0.id]) }
     }
 
+    func popularGames(limit: Int = 24) async throws -> [IGDBGameMetadata] {
+        let now = Int(Date.now.timeIntervalSince1970)
+        let yearAgo = now - 365 * 86_400
+        let query = "fields \(Self.gameFields); where version_parent = null & cover != null & first_release_date > \(yearAgo) & first_release_date < \(now) & total_rating_count > 5; sort total_rating_count desc; limit \(limit);"
+        let games = try await fetchGames(apicalypseBody: query)
+        guard !games.isEmpty else { return [] }
+
+        let ttbMap = (try? await fetchTimeToBeats(gameIDs: games.map(\.id))) ?? [:]
+        return games.map { $0.withTimeToBeat(ttbMap[$0.id]) }
+    }
+
     func fetchGame(id: Int) async throws -> IGDBGameMetadata {
         let query = "fields \(Self.gameFields); where id = \(id); limit 1;"
         let games = try await fetchGames(apicalypseBody: query)

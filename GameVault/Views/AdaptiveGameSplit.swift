@@ -33,11 +33,19 @@ struct AdaptiveGameSplit<ListContent: View>: View {
                         GameDetailView(game: game, isExpandedLayout: true)
                             .id(game.id)
                     } else {
-                        ContentUnavailableView(
-                            "Select a Game",
-                            systemImage: "gamecontroller",
-                            description: Text("Choose a game to view playtime, rating, and notes.")
-                        )
+                        VStack(spacing: 10) {
+                            Image(systemName: "gamecontroller")
+                                .font(.system(size: 30, weight: .light))
+                                .foregroundStyle(.tertiary)
+                            Text("Select a Game")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text("Choose a game to view playtime, rating, and notes.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.gvBackground)
                     }

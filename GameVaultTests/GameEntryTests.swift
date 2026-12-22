@@ -151,4 +151,30 @@ struct GameEntryTests {
         #expect(GameEntry(title: "Past", releaseDate: yesterday).daysUntilRelease(from: now, calendar: calendar) == nil)
         #expect(GameEntry(title: "TBA", releaseDate: nil).daysUntilRelease(from: now, calendar: calendar) == nil)
     }
+
+    private func queued(_ title: String, _ order: Int, releasesInDays days: Int? = nil) -> GameEntry {
+        GameEntry(
+            title: title,
+            status: .queued,
+            releaseDate: days.map { Date.now.addingTimeInterval(Double($0) * 86_400) },
+            queueOrder: order
+        )
+    }
+
+    @Test func queueSplitsReleasedFromUpcoming() {
+        let games = [
+            queued("Later", 0, releasesInDays: 90), queued("A", 1), queued("Sooner", 2, releasesInDays: 5),
+            queued("Out", 3, releasesInDays: -10), GameEntry(title: "Playing", status: .playing)
+        ]
+        #expect(games.readyQueue().map(\.title) == ["A", "Out"])
+        #expect(games.comingSoonQueue().map(\.title) == ["Sooner", "Later"])
+    }
+
+    @Test func reorderingKeepsUpcomingGamesInTheirSlot() {
+        let a = queued("A", 0), soon = queued("Soon", 1, releasesInDays: 5), b = queued("B", 2), c = queued("C", 3)
+        let games = [a, soon, b, c]
+        games.applyReadyQueueOrder([c.id, a.id])
+        #expect(games.queuedByPriority().map(\.title) == ["C", "Soon", "A", "B"])
+        #expect(games.map(\.queueOrder) == [2, 1, 3, 0])
+    }
 }

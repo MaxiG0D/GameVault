@@ -51,6 +51,7 @@ struct IGDBMatchPickerSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 500)
         #endif
+        .presentationBackground(Color.gvBackground)
         .task(id: "\(searchText)|\(retryToken)") {
             await performDebouncedSearch()
         }

@@ -9,7 +9,7 @@ enum AppConstants {
     static let appAppearanceDefaultsKey = "gamevault.appAppearance"
     static let darkThemeDefaultsKey = "gamevault.darkTheme"
     static let hasDismissedSampleDataKey = "gamevault.hasDismissedSampleData"
-    static let detailPresentationStyleDefaultsKey = "gamevault.detailPresentationStyle"
+    static let coverBackdropStyleDefaultsKey = "gamevault.coverBackdropStyle"
 
     static var sharedDefaults: UserDefaults {
         UserDefaults(suiteName: appGroupID) ?? .standard
@@ -96,49 +96,50 @@ enum DarkTheme: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum DetailPresentationStyle: String, CaseIterable, Identifiable, Sendable {
-    case sheet
-    case inspector
+enum CoverBackdropStyle: String, CaseIterable, Identifiable, Sendable {
+    case featheredHero
+    case fullContinuation
+    case ambientGlow
+    case off
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
-        case .sheet: "Slide-Down Sheet"
-        case .inspector: "Side Inspector"
-        }
-    }
-
-    var shortName: String {
-        switch self {
-        case .sheet: "Sheet"
-        case .inspector: "Inspector"
+        case .featheredHero: "Tall Feathered Hero"
+        case .fullContinuation: "Hero + Continuation"
+        case .ambientGlow: "Hero + Ambient Glow"
+        case .off: "Off"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .sheet: "Full-width gallery with pull-down detail"
-        case .inspector: "Reflowing gallery with collapsible side panel"
+        case .featheredHero: "Crisp 3px artwork melting smoothly past metrics into the canvas"
+        case .fullContinuation: "Crisp hero banner flowing into softly blurred cover art"
+        case .ambientGlow: "Crisp hero with a subtle full-pane color tint"
+        case .off: "Solid warm canvas without cover backdrops"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .sheet: "rectangle.bottomhalf.inset.filled"
-        case .inspector: "sidebar.right"
+        case .featheredHero: "rectangle.tophalf.inset.filled"
+        case .fullContinuation: "photo.artframe"
+        case .ambientGlow: "sparkles"
+        case .off: "square"
         }
     }
 
-    static func saved() -> DetailPresentationStyle {
-        guard let raw = AppConstants.sharedDefaults.string(forKey: AppConstants.detailPresentationStyleDefaultsKey),
-              let value = DetailPresentationStyle(rawValue: raw) else {
-            return .inspector
+    static func saved() -> CoverBackdropStyle {
+        guard let raw = AppConstants.sharedDefaults.string(forKey: AppConstants.coverBackdropStyleDefaultsKey),
+              let value = CoverBackdropStyle(rawValue: raw) else {
+            return .featheredHero
         }
         return value
     }
 
     func save() {
-        AppConstants.sharedDefaults.set(rawValue, forKey: AppConstants.detailPresentationStyleDefaultsKey)
+        AppConstants.sharedDefaults.set(rawValue, forKey: AppConstants.coverBackdropStyleDefaultsKey)
     }
 }

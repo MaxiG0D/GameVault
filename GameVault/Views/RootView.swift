@@ -10,6 +10,11 @@ struct RootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppCoordinator.self) private var coordinator
     @Query private var allGames: [GameEntry]
+    #if os(iOS)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Follows `selectedTab` with an animation, because TabView swaps its pages instantly.
+    @State private var visibleTab: AppTab = .now
+    #endif
 
     private var logTargetGame: GameEntry? {
         guard let id = coordinator.logSessionTargetID else { return nil }
@@ -21,28 +26,60 @@ struct RootView: View {
         return allGames.first { $0.id == id }
     }
 
-    var body: some View {
+    @ViewBuilder
+    private var mainContent: some View {
+        #if os(macOS)
+        switch coordinator.selectedTab {
+        case .now:
+            PlayingView()
+        case .queue:
+            QueueView()
+        case .library:
+            LibraryView()
+        case .timeline:
+            TimelineView()
+        }
+        #else
         @Bindable var coordinator = coordinator
-
         TabView(selection: $coordinator.selectedTab) {
             Tab(AppTab.now.title, systemImage: AppTab.now.systemImage, value: AppTab.now) {
-                PlayingView()
+                fadingPage(PlayingView(), for: .now)
             }
 
             Tab(AppTab.queue.title, systemImage: AppTab.queue.systemImage, value: AppTab.queue) {
-                QueueView()
+                fadingPage(QueueView(), for: .queue)
             }
 
             Tab(AppTab.library.title, systemImage: AppTab.library.systemImage, value: AppTab.library) {
-                LibraryView()
+                fadingPage(LibraryView(), for: .library)
             }
 
             Tab(AppTab.timeline.title, systemImage: AppTab.timeline.systemImage, value: AppTab.timeline) {
-                TimelineView()
+                fadingPage(TimelineView(), for: .timeline)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .background(Color.gvBackground)
+        .onChange(of: coordinator.selectedTab, initial: true) { _, newTab in
+            withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
+                visibleTab = newTab
+            }
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    private func fadingPage(_ page: some View, for tab: AppTab) -> some View {
+        page
+            .opacity(visibleTab == tab ? 1 : 0)
+            .background(Color.gvBackground.ignoresSafeArea())
+    }
+    #endif
+
+    var body: some View {
+        @Bindable var coordinator = coordinator
+
+        mainContent
+            .background(Color.gvBackground)
         .task {
             drainPendingMacOpenURLs()
             SampleDataSeeder.pruneSampleGamesIfRealLibraryPresent(in: modelContext)
@@ -56,11 +93,11 @@ struct RootView: View {
             coordinator.handleIncomingFileURL(url, in: modelContext)
         }
         #if os(macOS)
-        .onReceive(NotificationCenter.default.publisher(for: .gvOpenFileURLs)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .gvOpenFileURLs).receive(on: DispatchQueue.main)) { _ in
             drainPendingMacOpenURLs()
         }
         #endif
-        .onReceive(NotificationCenter.default.publisher(for: Self.remoteChangeNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: Self.remoteChangeNotification).receive(on: DispatchQueue.main)) { _ in
             let pruned = SampleDataSeeder.pruneSampleGamesIfRealLibraryPresent(in: modelContext)
             prefetchWidgetCovers()
             SharedModelContainer.reloadWidgets()
@@ -80,7 +117,14 @@ struct RootView: View {
                 coordinator.importErrorMessage = error.localizedDescription
             }
         }
-        .sheet(isPresented: $coordinator.showingAddGame) {
+        .task(id: coordinator.landingGameID) {
+            guard coordinator.landingGameID != nil else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            coordinator.landingGameID = nil
+        }
+        .sensoryFeedback(.success, trigger: coordinator.landingGameID) { _, new in new != nil }
+        .sheet(isPresented: $coordinator.showingAddGame, onDismiss: landAddedGame) {
             AddGameSheet(initialStatus: coordinator.defaultAddStatus)
                 .gvThemeEnvironment(appearance: coordinator.appAppearance, darkTheme: coordinator.darkTheme)
         }
@@ -143,6 +187,19 @@ struct RootView: View {
         }
     }
 
+    private func landAddedGame() {
+        guard let id = coordinator.pendingLandingID else { return }
+        coordinator.pendingLandingID = nil
+        let games = (try? modelContext.fetch(FetchDescriptor<GameEntry>())) ?? allGames
+        guard let game = games.first(where: { $0.id == id }) else { return }
+        switch game.status {
+        case .playing: coordinator.selectedTab = .now
+        case .queued: coordinator.selectedTab = .queue
+        case .onHold, .completed, .dropped: coordinator.selectedTab = .library
+        }
+        coordinator.landingGameID = id
+    }
+
     private func drainPendingMacOpenURLs() {
         #if os(macOS)
         let urls = GameVaultAppDelegate.pendingOpenURLs
@@ -161,12 +218,7 @@ struct RootView: View {
             .sorted { $0.heroSortDate > $1.heroSortDate }
             .prefix(3)
             .map(\.coverURLString)
-        let upNextURLs = games
-            .filter { $0.status == .queued }
-            .sorted { lhs, rhs in
-                if lhs.queueOrder != rhs.queueOrder { return lhs.queueOrder < rhs.queueOrder }
-                return lhs.addedAt < rhs.addedAt
-            }
+        let upNextURLs = (games.readyQueue() + games.comingSoonQueue())
             .prefix(3)
             .map(\.coverURLString)
         let urls = Array(playingURLs) + Array(upNextURLs)

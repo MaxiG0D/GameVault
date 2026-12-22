@@ -192,8 +192,13 @@ struct IGDBGameDTO: Decodable, Sendable {
     }
 
     func toMetadata() -> IGDBGameMetadata {
-        let releaseDate = firstReleaseDate.map { Date(timeIntervalSince1970: TimeInterval($0)) }
-        let releaseYear = releaseDate.map { Self.utcCalendar.component(.year, from: $0) }
+        let utcReleaseDate = firstReleaseDate.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        let releaseYear = utcReleaseDate.map { Self.utcCalendar.component(.year, from: $0) }
+        // IGDB dates are midnight UTC. Keep the calendar day, not the instant, or games "release" the evening before.
+        let releaseDate = utcReleaseDate.map { date in
+            let day = Self.utcCalendar.dateComponents([.year, .month, .day], from: date)
+            return Calendar.current.date(from: day) ?? date
+        }
 
         let coverURLString: String?
         if let rawID = cover?.imageID?.trimmingCharacters(in: .whitespacesAndNewlines), !rawID.isEmpty {

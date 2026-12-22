@@ -10,6 +10,7 @@
 		0285E327C8B2A42DA24A1168 /* DurationFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B51369BC66E873661696BD5 /* DurationFormatter.swift */; };
 		0B13F0E3791B520A45AE0074 /* PlatformHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A4315061EAE0BB3C6057C7 /* PlatformHelpers.swift */; };
 		0BC5429723B45B25F73AB1DA /* GameEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AF4D04D91A0D3D8C33320E /* GameEntry.swift */; };
+		0E4872694D5EB605417DC008 /* GrowDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B496027C0AEA4F13C3C383 /* GrowDetail.swift */; };
 		1346770978EE484692261E5D /* GameStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEA9EE97787225C34D5BA05 /* GameStatus.swift */; };
 		1801D1ECABFC0D77247066CD /* TimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5902774E586DF87E89D55014 /* TimelineView.swift */; };
 		1B0823D782C9B52981724BBE /* AddGameSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0241DDFA1D914967477BF91 /* AddGameSheet.swift */; };
@@ -140,6 +141,7 @@
 		2F53E54FD9EBF3BC733EEFF5 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		3CE4D340795C3F733B1BC326 /* AdaptiveGameSplit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveGameSplit.swift; sourceTree = "<group>"; };
 		3D0CE47A6780C5F79697B443 /* IGDBClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IGDBClient.swift; sourceTree = "<group>"; };
+		44B496027C0AEA4F13C3C383 /* GrowDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowDetail.swift; sourceTree = "<group>"; };
 		4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "GameVaultWidgets-iOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4FC3CA4E40B34404BB394D82 /* GameTrackImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameTrackImporterTests.swift; sourceTree = "<group>"; };
 		52C3B0224BF547404621AB01 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
@@ -181,7 +183,7 @@
 		F93FDD86DA1F9EA98F85331A /* PlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingView.swift; sourceTree = "<group>"; };
 		FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditGameSheet.swift; sourceTree = "<group>"; };
 		FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveReader.swift; sourceTree = "<group>"; };
-		"TEMP_F205A1EB-5BBD-43E1-A370-7C872ECEE1DB" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		"TEMP_E0F57DDD-2633-4048-9C97-C046DBA0C76A" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -293,6 +295,7 @@
 				FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */,
 				2A7172D1334E402B415E389C /* GameDetailView.swift */,
 				B9402EE0EC49CE0F43F89781 /* GameTrackImportSheet.swift */,
+				44B496027C0AEA4F13C3C383 /* GrowDetail.swift */,
 				2B60A22501CEA0956738FE1E /* IGDBMatchPickerSheet.swift */,
 				2F53E54FD9EBF3BC733EEFF5 /* LibraryView.swift */,
 				27FD054E274995821431E0B6 /* LogSessionSheet.swift */,
@@ -350,10 +353,10 @@
 			path = GameVault;
 			sourceTree = "<group>";
 		};
-		"TEMP_FD84F54E-371A-4C1D-8C8D-AFB32382C418" /* GameVault */ = {
+		"TEMP_F9F21EFC-D262-45CF-BBC7-AA798391D130" /* GameVault */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_F205A1EB-5BBD-43E1-A370-7C872ECEE1DB" /* Base.xcconfig */,
+				"TEMP_E0F57DDD-2633-4048-9C97-C046DBA0C76A" /* Base.xcconfig */,
 			);
 			path = GameVault;
 			sourceTree = "<group>";
@@ -562,6 +565,7 @@
 				A2C927903F7F2928C43C6169 /* GameTrackImportSheet.swift in Sources */,
 				E0A35F061E3697B7FAFDC21C /* GameTrackImporter.swift in Sources */,
 				E9C4A79370DFABEEB0DE1C82 /* GameVaultApp.swift in Sources */,
+				0E4872694D5EB605417DC008 /* GrowDetail.swift in Sources */,
 				A7AF37C6C005671D9D8FD823 /* IGDBClient.swift in Sources */,
 				4A492A5B5F058F9589891F76 /* IGDBCredentialStore.swift in Sources */,
 				EACCF306C604B662EAE459BF /* IGDBMatchPickerSheet.swift in Sources */,
@@ -738,7 +742,7 @@
 		};
 		4FFBFFCD7C7BF614644E7C68 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_F205A1EB-5BBD-43E1-A370-7C872ECEE1DB" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_E0F57DDD-2633-4048-9C97-C046DBA0C76A" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -888,7 +892,7 @@
 		};
 		FE408AF6F81F6484510AA7F3 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_F205A1EB-5BBD-43E1-A370-7C872ECEE1DB" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_E0F57DDD-2633-4048-9C97-C046DBA0C76A" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

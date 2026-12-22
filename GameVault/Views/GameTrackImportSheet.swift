@@ -33,6 +33,7 @@ struct GameTrackImportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section("Export Source") {
                     LabeledContent("File") {
                         Text(preview.sourceName)
@@ -102,8 +103,10 @@ struct GameTrackImportSheet: View {
                             .foregroundStyle(.red)
                     }
                 }
+                }
+                .gvGroupedRowBackground()
             }
-            .formStyle(.grouped)
+            .gvGroupedFormStyle()
             .navigationTitle("Import GameTrack")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -124,6 +127,7 @@ struct GameTrackImportSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 500)
         #endif
+        .presentationBackground(Color.gvBackground)
     }
 
     private func countRow(_ title: String, value: Int) -> some View {
