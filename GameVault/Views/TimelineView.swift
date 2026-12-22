@@ -577,7 +577,7 @@ struct TimelineView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(maxWidth: isExpandedCanvas ? 320 : .infinity)
+        .frame(maxWidth: isExpandedCanvas ? 320 : .infinity, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, isExpandedCanvas ? 12 : 6)
         .padding(.bottom, 10)
