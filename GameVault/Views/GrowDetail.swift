@@ -284,6 +284,8 @@ private struct GrowCover: View, @MainActor Animatable {
     let badge: String?
     let from: CGRect
     let to: CGRect
+    /// Where the page dissolves behind the iPad's tab bar. Empty where it doesn't.
+    let tabBarFade: CGRect
     var progress: CGFloat
 
     var animatableData: CGFloat {
@@ -304,8 +306,40 @@ private struct GrowCover: View, @MainActor Animatable {
                     .fill(Color.gvSecondaryBackground)
                     .shadow(color: .black.opacity(0.45 * lift), radius: 14 * lift, y: 7 * lift)
             }
+            .modifier(FlyingTabBarFade(area: tabBarFade.offsetBy(dx: 0, dy: -rect.minY), size: rect.size, strength: 1 - lift))
             .offset(x: rect.minX, y: rect.minY)
             .allowsHitTesting(false)
+    }
+}
+
+/// Gives the cover the page's own fade as it leaves or lands, so a card half under the tab bar takes it back without a jump.
+private struct FlyingTabBarFade: ViewModifier {
+    let area: CGRect
+    let size: CGSize
+    let strength: CGFloat
+
+    /// Room for the shadow, which the mask would cut off.
+    private static let margin: CGFloat = 60
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if area.isEmpty {
+            content
+        } else {
+            content.mask(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    TopTabBar.fade(strength: strength)
+                        .frame(height: area.height)
+                    Color.black
+                        .frame(height: max(0, size.height - area.maxY) + Self.margin)
+                }
+                .frame(width: size.width + Self.margin * 2)
+                .offset(x: -Self.margin, y: area.minY)
+            }
+        }
+        #else
+        content
+        #endif
     }
 }
 
@@ -350,6 +384,15 @@ struct GrowDetailOverlay: View {
         hasSideStrip ? 0 : max(0, sources.pageTop - canvasTop)
         #else
         0
+        #endif
+    }
+
+    private var tabBarFade: CGRect {
+        #if os(iOS)
+        guard TopTabBar.isShown(.regular) else { return .zero }
+        return CGRect(x: 0, y: -canvasTop, width: canvasSize.width, height: max(0, sources.pageTop))
+        #else
+        .zero
         #endif
     }
 
@@ -399,6 +442,7 @@ struct GrowDetailOverlay: View {
                         badge: game.releaseCountdownLabel,
                         from: from,
                         to: slot.offsetBy(dx: cardRect.minX, dy: cardRect.minY),
+                        tabBarFade: tabBarFade,
                         progress: progress
                     )
                 }

@@ -289,7 +289,7 @@ extension View {
         #endif
     }
 
-    /// Dissolves scrolling content under the transparent macOS toolbar so covers never collide with the tab bar.
+    /// Dissolves scrolling content under the macOS toolbar and the iPad tab bar, so it never collides with the tab names or the clock.
     @ViewBuilder
     func gvToolbarFade() -> some View {
         #if os(macOS)
@@ -311,7 +311,7 @@ extension View {
                 .ignoresSafeArea()
             }
         #else
-        self
+        modifier(TabBarFade())
         #endif
     }
 
@@ -324,17 +324,80 @@ extension View {
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             #endif
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .contentTransition(.numericText())
-                }
-            }
+            .modifier(TabTitleBar(title: title))
             #endif
     }
 }
+
+#if os(iOS)
+/// The iPad's floating tab bar, and how scrolling content dissolves behind it.
+enum TopTabBar {
+    /// Narrow windows move the tab bar to the bottom.
+    @MainActor
+    static func isShown(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+    }
+
+    /// Clear behind the clock, then eased in behind the tab bar so the fade has no visible edge.
+    static func fade(strength: CGFloat = 1) -> LinearGradient {
+        let stops: [(location: CGFloat, opacity: CGFloat)] = [(0.35, 0), (0.55, 0.08), (0.72, 0.3), (0.87, 0.7), (1, 1)]
+        return LinearGradient(
+            stops: stops.map { .init(color: .black.opacity(1 - (1 - $0.opacity) * strength), location: $0.location) },
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+private struct TabBarFade: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let isOn = TopTabBar.isShown(horizontalSizeClass)
+
+            content
+                .scrollEdgeEffectHidden(isOn, for: .top)
+                .mask {
+                    GeometryReader { proxy in
+                        VStack(spacing: 0) {
+                            TopTabBar.fade(strength: isOn ? 1 : 0)
+                                .frame(height: proxy.safeAreaInsets.top)
+                            Color.black
+                        }
+                        .ignoresSafeArea()
+                    }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// The tab bar at the top already names the page, so a title there would only add a second bar over the content.
+private struct TabTitleBar: ViewModifier {
+    let title: String
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    func body(content: Content) -> some View {
+        let tabBarNamesPage = TopTabBar.isShown(horizontalSizeClass)
+
+        content
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: tabBarNamesPage ? .title : nil)
+            .toolbar {
+                if !tabBarNamesPage {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .contentTransition(.numericText())
+                    }
+                }
+            }
+    }
+}
+#endif
