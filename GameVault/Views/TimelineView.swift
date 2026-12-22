@@ -39,6 +39,7 @@ struct TimelineView: View {
     @State private var selectedGameID: UUID?
     @State private var selectedYear: Int? = Calendar.current.component(.year, from: .now)
     @State private var selectedMonth: Int? = nil
+    @State private var scrollPosition = ScrollPosition(edge: .top)
 
     private var isExpandedCanvas: Bool {
         #if os(macOS)
@@ -230,17 +231,34 @@ struct TimelineView: View {
 
                         if selectedMonth == nil && topRated.count >= 2 {
                             highlightsSection(entries: topRated)
+                                .id(selectedYear)
+                                .transition(.opacity)
                         }
 
+                        // A game can be in several years. If its row survived the switch, the list would keep that row
+                        // still and scroll the page to it, so each year and month gets a list of its own.
                         timelineSection(entries: entries)
+                            .id([selectedYear, selectedMonth])
+                            .transition(.opacity)
                     }
                 }
-                .frame(maxWidth: isExpandedCanvas ? 860 : .infinity, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .center)
+                // Pinned to the top: centered, the page would drift each time the lazy list corrects its height.
+                .frame(maxWidth: isExpandedCanvas ? 860 : .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .top)
             }
+            .scrollPosition($scrollPosition)
             .gvToolbarFade()
             .background { CanvasCoverWash(urlString: inspectedCoverURLString) }
             .gvTabTitle(selectedYear.map(String.init) ?? "All Time")
+        }
+    }
+
+    /// Every new period starts at the top, so the page never lands partway down a list the user hasn't seen.
+    private func showPeriod(year: Int?, month: Int? = nil) {
+        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+            selectedYear = year
+            selectedMonth = month
+            scrollPosition.scrollTo(edge: .top)
         }
     }
 
@@ -270,17 +288,11 @@ struct TimelineView: View {
             HStack(spacing: 6) {
                 ForEach(years, id: \.self) { year in
                     yearPill(label: String(year), isActive: selectedYear == year) {
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            selectedYear = year
-                            selectedMonth = nil
-                        }
+                        showPeriod(year: year)
                     }
                 }
                 yearPill(label: "All", isActive: selectedYear == nil) {
-                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                        selectedYear = nil
-                        selectedMonth = nil
-                    }
+                    showPeriod(year: nil)
                 }
             }
         }
@@ -380,9 +392,7 @@ struct TimelineView: View {
                 Spacer()
                 if selectedMonth != nil {
                     Button("Show All") {
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            selectedMonth = nil
-                        }
+                        showPeriod(year: selectedYear)
                     }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Color.accentColor)
@@ -405,9 +415,7 @@ struct TimelineView: View {
 
                         Button {
                             guard bucket.count > 0 else { return }
-                            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                selectedMonth = isSelected ? nil : bucket.month
-                            }
+                            showPeriod(year: selectedYear, month: isSelected ? nil : bucket.month)
                         } label: {
                             UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
                                 .fill(monthlyBarColor(bucket: bucket, isSelected: isSelected))
@@ -478,10 +486,7 @@ struct TimelineView: View {
                         : 3
 
                     Button {
-                        withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                            selectedYear = bucket.year
-                            selectedMonth = nil
-                        }
+                        showPeriod(year: bucket.year)
                     } label: {
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
                             .fill(
