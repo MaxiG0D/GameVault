@@ -8,7 +8,7 @@ struct CoverFocus: Codable, Equatable, Sendable {
     private static let columns = 12
     private static let rows = 36
     /// Bump when the reading changes, so saved ones are redone.
-    fileprivate static let version = 2
+    fileprivate static let version = 3
 
     /// Row by row from the top. Faces count most, then whatever draws the eye. Lettering counts against.
     private let weights: [Float]
@@ -23,23 +23,17 @@ struct CoverFocus: Codable, Equatable, Sendable {
         peopleRequest.upperBodyOnly = false
         let attentionRequest = VNGenerateAttentionBasedSaliencyImageRequest()
         let objectRequest = VNGenerateObjectnessBasedSaliencyImageRequest()
-        let wordRequest = VNRecognizeTextRequest()
-        wordRequest.usesLanguageCorrection = false
-        let letteringRequest = VNDetectTextRectanglesRequest()
         let figureRequest = VNGenerateForegroundInstanceMaskRequest()
 
-        try VNImageRequestHandler(cgImage: image).perform([
-            faceRequest, peopleRequest, attentionRequest, objectRequest, wordRequest, letteringRequest, figureRequest
+        let titleless = try CoverLettering.erase(from: image)
+        try VNImageRequestHandler(cgImage: titleless.image).perform([
+            faceRequest, peopleRequest, attentionRequest, objectRequest, figureRequest
         ])
 
         let faces = (faceRequest.results ?? []).filter { $0.confidence > 0.6 }.map(\.boundingBox)
 
         var lettering = [Float](repeating: 0, count: Self.columns * Self.rows)
-        let words = (wordRequest.results ?? []).filter { $0.confidence >= 0.3 }.map(\.boundingBox)
-        // Shapes that only look like letters turn up on faces.
-        let shapes = (letteringRequest.results ?? []).map(\.boundingBox)
-            .filter { shape in !faces.contains { $0.intersects(shape) } }
-        for box in words + shapes {
+        for box in titleless.boxes {
             for (cell, share) in Self.cells(in: box) { lettering[cell] = max(lettering[cell], share) }
         }
 
