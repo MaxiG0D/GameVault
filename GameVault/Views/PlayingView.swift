@@ -51,8 +51,7 @@ struct PlayingView: View {
     var body: some View {
         AdaptiveCanvasBrowser(
             selectedGameID: $selectedGameID,
-            allGames: allGames,
-            zoomsFromCards: true
+            allGames: allGames
         ) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {

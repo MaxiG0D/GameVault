@@ -74,7 +74,8 @@ struct LibraryView: View {
 
         AdaptiveCanvasBrowser(
             selectedGameID: $selectedGameID,
-            allGames: allGames
+            allGames: allGames,
+            hasSearchField: true
         ) {
             VStack(spacing: 0) {
                 filterStrip(count: displayedGames.count)
@@ -359,7 +360,7 @@ struct LibraryView: View {
                         let inspected = isInspected(game)
                         HStack(spacing: 13) {
                             CoverPosterView(title: game.title, urlString: game.coverURLString, width: 48, cornerRadius: 6)
-                                .gvGrowSource(game.id, .cover)
+                                .gvGrowSource(game.id, .cover, zoomCorner: 6)
                                 .gvLanding(game.id)
 
                             VStack(alignment: .leading, spacing: 3) {
@@ -455,7 +456,7 @@ struct LibraryView: View {
                                         .strokeBorder(inspected ? Color.accentColor : Color.clear, lineWidth: 2)
                                         .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                                 )
-                                .gvGrowSource(game.id, .cover)
+                                .gvGrowSource(game.id, .cover, zoomCorner: 10)
                                 .gvLanding(game.id)
 
                             Text(game.title)
