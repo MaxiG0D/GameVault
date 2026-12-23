@@ -61,6 +61,7 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
             } else {
                 NavigationStack(path: $compactPath) {
                     content()
+                        .modifier(GrowZoomRoot(isOn: zoomsFromCards))
                         .navigationDestination(for: UUID.self) { id in
                             if let game = allGames.first(where: { $0.id == id }) {
                                 GameDetailView(
@@ -127,6 +128,56 @@ private struct GrowZoomDestination: ViewModifier {
         #endif
     }
 }
+
+/// Keeps the cards still while a page starts to zoom back into one. iOS works out the way back before the title bar
+/// has returned and with the cards still shrunk, then corrects itself in one frame, and the page visibly jumps.
+private struct GrowZoomRoot: ViewModifier {
+    let isOn: Bool
+
+    @State private var top: CGFloat?
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if isOn {
+            content
+                // The bar's height as a fixed inset, so the bar can come and go without moving the cards.
+                .safeAreaPadding(.top, top ?? 0)
+                .ignoresSafeArea(.container, edges: top == nil ? [] : .top)
+                .background { ShrinkDecoy().ignoresSafeArea() }
+                .background {
+                    Color.clear.onGeometryChange(for: CGSize.self) {
+                        CGSize(width: $0.size.width, height: $0.safeAreaInsets.top)
+                    } action: { size in
+                        // Lower at the same width only means that the bar is away for a moment.
+                        guard size.width != width || size.height > (top ?? 0) else { return }
+                        width = size.width
+                        top = size.height
+                    }
+                }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+#if os(iOS)
+/// iOS shrinks the first scroll view it finds behind a zoomed page. This empty one takes that instead of the cards.
+private struct ShrinkDecoy: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIScrollView {
+        let view = UIScrollView()
+        view.isUserInteractionEnabled = false
+        view.scrollsToTop = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: UIScrollView, context: Context) {}
+}
+#endif
 
 /// Fades the page, not its navigation bar, so the toolbar and the Duo's side strip stay exactly as they are.
 private struct GrowPageFade: ViewModifier {
