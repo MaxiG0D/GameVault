@@ -15,6 +15,11 @@ enum GrowPart: Hashable {
     case card, cover
 }
 
+extension EnvironmentValues {
+    /// Set where a tapped card zooms into a pushed page.
+    @Entry var gvZoomNamespace: Namespace.ID?
+}
+
 /// Where each card is on screen. It is only asked when a detail view opens or closes, so scrolling costs nothing.
 @MainActor @Observable
 final class GrowSources {
@@ -104,13 +109,18 @@ private struct GrowAnchor: UIViewRepresentable {
 private struct GrowSourceModifier: ViewModifier {
     let id: UUID
     let part: GrowPart
+    /// Each game has one view its page zooms out of, with these corners.
+    let zoomCorner: CGFloat?
 
     @Environment(GrowSources.self) private var sources: GrowSources?
+    #if os(iOS)
+    @Environment(\.gvZoomNamespace) private var zoomNamespace
+    #endif
 
     func body(content: Content) -> some View {
         // Only the cover leaves its card. The rest stays put under the growing surface.
         let isAway = part == .cover && sources?.away(id).isAway == true
-        content
+        zoomSource(content)
             .background {
                 if let sources {
                     GrowAnchor { sources.register($0, id: id, part: part) }
@@ -118,6 +128,22 @@ private struct GrowSourceModifier: ViewModifier {
             }
             .opacity(isAway ? 0 : 1)
             .animation(nil, value: isAway)
+    }
+
+    /// On a narrow screen the pushed page zooms out of this view and back into it.
+    @ViewBuilder
+    private func zoomSource(_ content: Content) -> some View {
+        #if os(iOS)
+        if let zoomNamespace, let zoomCorner {
+            content.matchedTransitionSource(id: id, in: zoomNamespace) {
+                $0.clipShape(RoundedRectangle(cornerRadius: zoomCorner, style: .continuous))
+            }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 
@@ -135,8 +161,8 @@ struct GrowSlots {
 }
 
 extension View {
-    func gvGrowSource(_ id: UUID, _ part: GrowPart) -> some View {
-        modifier(GrowSourceModifier(id: id, part: part))
+    func gvGrowSource(_ id: UUID, _ part: GrowPart, zoomCorner: CGFloat? = nil) -> some View {
+        modifier(GrowSourceModifier(id: id, part: part, zoomCorner: zoomCorner))
     }
 
     @ViewBuilder

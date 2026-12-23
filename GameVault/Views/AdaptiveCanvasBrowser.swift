@@ -4,12 +4,15 @@ import SwiftUI
 struct AdaptiveCanvasBrowser<Content: View>: View {
     @Binding var selectedGameID: UUID?
     let allGames: [GameEntry]
+    /// Narrow screens zoom the tapped card into its page instead of sliding.
+    var zoomsFromCards = false
     @ViewBuilder let content: () -> Content
 
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var compactPath: [UUID] = []
     @State private var growSources = GrowSources()
+    @Namespace private var zoomNamespace
 
     private var selectedGame: GameEntry? {
         guard let selectedGameID else { return nil }
@@ -65,11 +68,18 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                                     isExpandedLayout: false,
                                     onDeleteDismiss: { selectedGameID = nil }
                                 )
+                                .modifier(GrowZoomDestination(
+                                    sourceID: zoomsFromCards ? id : nil,
+                                    namespace: zoomNamespace
+                                ))
                             } else {
                                 ContentUnavailableView("Game Not Found", systemImage: "gamecontroller")
                             }
                         }
                 }
+                #if os(iOS)
+                .environment(\.gvZoomNamespace, zoomsFromCards ? zoomNamespace : nil)
+                #endif
             }
         }
         .environment(growSources)
@@ -98,6 +108,23 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                 compactPath = [current]
             }
         }
+    }
+}
+
+private struct GrowZoomDestination: ViewModifier {
+    let sourceID: UUID?
+    let namespace: Namespace.ID
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if let sourceID {
+            content.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 
