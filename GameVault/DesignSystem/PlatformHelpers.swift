@@ -423,7 +423,14 @@ struct ScreenPresence: UIViewControllerRepresentable {
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            onChange(false)
+            // A page dragged back may spring into place again, so it hasn't left until the finger lets it go.
+            if let transition = transitionCoordinator, transition.isInteractive {
+                transition.notifyWhenInteractionChanges { [weak self] context in
+                    if !context.isCancelled { self?.onChange(false) }
+                }
+            } else {
+                onChange(false)
+            }
         }
     }
 }

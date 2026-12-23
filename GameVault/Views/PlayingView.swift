@@ -51,7 +51,8 @@ struct PlayingView: View {
     var body: some View {
         AdaptiveCanvasBrowser(
             selectedGameID: $selectedGameID,
-            allGames: allGames
+            allGames: allGames,
+            zoomsFromCards: true
         ) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -295,7 +296,7 @@ struct PlayingView: View {
                                     .strokeBorder(inspected ? Color.accentColor : Color.clear, lineWidth: 2)
                                     .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                             )
-                            .gvGrowSource(game.id, .cover)
+                            .gvGrowSource(game.id, .cover, zoomCorner: 8)
 
                             Text(game.title)
                                 .font((isExpandedCanvas ? Font.subheadline : Font.caption).weight(isExpandedCanvas ? .semibold : .medium))
@@ -371,7 +372,7 @@ struct PlayingView: View {
                                     .strokeBorder(inspected ? Color.accentColor : Color.clear, lineWidth: 2)
                                     .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                             )
-                            .gvGrowSource(game.id, .cover)
+                            .gvGrowSource(game.id, .cover, zoomCorner: 8)
 
                             Text(game.title)
                                 .font((isExpandedCanvas ? Font.subheadline : Font.caption).weight(isExpandedCanvas ? .semibold : .medium))
@@ -532,7 +533,7 @@ private struct HeroGameSection: View {
                 y: usesArtCard ? (isExpandedLayout ? 4 : 3) : 2
             )
             .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: isSelected)
-            .gvGrowSource(game.id, .card)
+            .gvGrowSource(game.id, .card, zoomCorner: cornerRadius)
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelect)
             .task(id: game.coverURLString) {
@@ -965,6 +966,8 @@ private struct CompactPlayingRow: View {
     var body: some View {
         HStack(spacing: 12) {
             CoverPosterView(title: game.title, urlString: game.coverURLString, width: 48, cornerRadius: 6)
+                // The row is a clear strip, so its page grows out of the cover, which stays solid on the way.
+                .gvGrowSource(game.id, .cover, zoomCorner: 6)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(game.title)
