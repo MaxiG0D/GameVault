@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Query private var allGames: [GameEntry]
 
     @AppStorage(TrailerSettings.showsTitlesKey) private var showsTrailerTitles = true
+    @AppStorage(DetailCardStyle.key) private var cardStyle = DetailCardStyle.artwork
     @State private var showingClearConfirm = false
     @State private var showingImporter = false
     @State private var importPreview: GameTrackImportPreview?
@@ -64,6 +65,15 @@ struct SettingsView: View {
                 Picker("Mode", selection: $coordinator.appAppearance) {
                     ForEach(AppAppearance.allCases) { appearance in
                         Text(appearance.displayName).tag(appearance)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section("Game Card") {
+                Picker("Layout", selection: $cardStyle) {
+                    ForEach(DetailCardStyle.allCases) { style in
+                        Text(style.displayName).tag(style)
                     }
                 }
                 .pickerStyle(.segmented)

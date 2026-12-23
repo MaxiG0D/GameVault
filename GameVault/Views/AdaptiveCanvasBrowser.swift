@@ -238,7 +238,8 @@ private struct GrowPageFade: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(sources.isPageHidden ? 0 : 1)
+            .opacity(sources.pageOpacity)
+            .accessibilityHidden(sources.pageOpacity < 1)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { sources.pageTop = $0 }
             .background(Color.gvBackground.ignoresSafeArea())
     }

@@ -76,13 +76,24 @@ struct GameTrailer: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// Which games have trailers. Kept on disk, so a page knows whether to show its button before it opens.
+/// What IGDB has to show for a game besides its cover.
+struct GameMedia: Equatable, Sendable {
+    var trailers: [GameTrailer] = []
+    /// IGDB image ids.
+    var screenshots: [String] = []
+
+    var isEmpty: Bool { trailers.isEmpty && screenshots.isEmpty }
+}
+
+/// Which games have trailers and screenshots. Kept on disk, so a page knows whether to show its button before it opens.
 @MainActor @Observable
 final class TrailerStore {
     static let shared = TrailerStore()
 
     private struct Entry: Codable {
         var trailers: [GameTrailer]
+        /// Optional, because files from before screenshots don't have it.
+        var screenshots: [String]?
         var fetchedAt: Date
     }
 
@@ -94,7 +105,7 @@ final class TrailerStore {
         var titles: [String: String]?
     }
 
-    typealias Fetch = @Sendable ([Int]) async throws -> [Int: [GameTrailer]]
+    typealias Fetch = @Sendable ([Int]) async throws -> [Int: GameMedia]
     typealias FetchTitle = @Sendable (GameTrailer) async throws -> String
 
     private static let maxAge: TimeInterval = 24 * 3600
@@ -108,7 +119,7 @@ final class TrailerStore {
 
     init(
         fileURL: URL = URL.cachesDirectory.appending(path: "Trailers.json"),
-        fetch: @escaping Fetch = { try await IGDBClient.shared.fetchTrailers(gameIDs: $0) },
+        fetch: @escaping Fetch = { try await IGDBClient.shared.fetchMedia(gameIDs: $0) },
         fetchTitle: @escaping FetchTitle = { try await $0.loadYouTubeTitle() },
         now: @escaping () -> Date = { .now }
     ) {
@@ -124,11 +135,16 @@ final class TrailerStore {
         return entry.trailers.filter { !saved.blocked.contains($0.id) }
     }
 
+    func media(for igdbID: Int?) -> GameMedia {
+        guard let igdbID, let entry = saved.games[igdbID] else { return GameMedia() }
+        return GameMedia(trailers: trailers(for: igdbID), screenshots: entry.screenshots ?? [])
+    }
+
     func refresh(_ igdbIDs: [Int]) async {
         let date = now()
         let due = Set(igdbIDs).filter { id in
             guard !inFlight.contains(id) else { return false }
-            return saved.games[id].map { date.timeIntervalSince($0.fetchedAt) > Self.maxAge } ?? true
+            return saved.games[id].map { $0.screenshots == nil || date.timeIntervalSince($0.fetchedAt) > Self.maxAge } ?? true
         }
         guard !due.isEmpty else { return }
         inFlight.formUnion(due)
@@ -136,7 +152,7 @@ final class TrailerStore {
         // Offline or misconfigured: whatever was saved still stands.
         guard let fresh = try? await fetch(due.sorted()) else { return }
         for id in due {
-            saved.games[id] = Entry(trailers: fresh[id] ?? [], fetchedAt: date)
+            saved.games[id] = Entry(trailers: fresh[id]?.trailers ?? [], screenshots: fresh[id]?.screenshots ?? [], fetchedAt: date)
         }
         save()
     }

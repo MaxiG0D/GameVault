@@ -63,6 +63,17 @@ final class CoverImageCache: @unchecked Sendable {
         return image
     }
 
+    /// Saves a picture to disk for later without holding it in memory. False when it could not be had.
+    func download(_ urlString: String) async -> Bool {
+        let target = fileURL(for: urlString)
+        if fileManager.fileExists(atPath: target.path) { return true }
+        guard let url = URL(string: urlString),
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode)
+        else { return false }
+        return (try? data.write(to: target, options: .atomic)) != nil
+    }
+
     func loadImage(from urlString: String?) async -> PlatformImage? {
         guard let urlString, !urlString.isEmpty else { return nil }
         if let cached = cachedImage(for: urlString) {

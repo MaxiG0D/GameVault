@@ -10,6 +10,16 @@ import UIKit
 private typealias GrowPlatformView = UIView
 #endif
 
+/// How the wide game card uses its room. A game with nothing to show is always compact.
+enum DetailCardStyle: String, CaseIterable, Identifiable {
+    case artwork, compact
+
+    static let key = "details.cardStyle"
+
+    var id: String { rawValue }
+    var displayName: String { rawValue.capitalized }
+}
+
 /// The pieces of a card that travel into the detail view.
 enum GrowPart: Hashable {
     case card, cover
@@ -30,8 +40,8 @@ final class GrowSources {
     }
 
     @ObservationIgnored private var flags: [UUID: Away] = [:]
-    /// Fades the page out behind the open game.
-    var isPageHidden = false
+    /// Fades the page behind the open game: gone behind a full card, dimmed around a smaller one.
+    var pageOpacity = 1.0
     /// Where the page starts on screen, below the navigation bar.
     var pageTop: CGFloat = 0
 
@@ -157,7 +167,10 @@ struct GrowSlots {
     /// Given by the card: a size relative to the container never settles inside a scaled view.
     var coverWidth: CGFloat
     var flyingParts: Set<GrowPart>
+    var style: DetailCardStyle
     var report: (GrowPart, CGRect) -> Void
+    /// How tall the card's content is, so a compact card can fit it.
+    var reportHeight: (CGFloat) -> Void
 }
 
 extension View {
@@ -410,6 +423,12 @@ struct GrowDetailOverlay: View {
     /// A new detail view for every opening, so it always reports where its cover lands.
     @State private var opening = 0
     @State private var showsSessions = false
+    @AppStorage(DetailCardStyle.key) private var preferredStyle = DetailCardStyle.artwork
+    /// Settled at opening, so the card never changes shape under the reader.
+    @State private var style = DetailCardStyle.artwork
+    @State private var contentHeight: CGFloat?
+    /// Where a compact card was centred as it opened. It grows downward from there, so what was clicked stays put.
+    @State private var openingTop: CGFloat?
 
     /// 15% quicker than the mockup Max first saw.
     private static let spring = Animation.spring(response: 0.45, dampingFraction: 0.88)
@@ -439,9 +458,12 @@ struct GrowDetailOverlay: View {
     private var cardRect: CGRect {
         // With the strip, the card runs to the edge of the canvas and covers the toolbar all the way.
         let available = canvasSize.width - (hasSideStrip ? 9 : 24)
-        let width = max(0, min(available, 1100))
+        let width = max(0, min(available, style == .compact ? 900 : 1100))
         let top = 12 + barHeight
-        return CGRect(x: 12 + (available - width) / 2, y: top, width: width, height: max(0, canvasSize.height - top - 12))
+        let room = max(0, canvasSize.height - top - 12)
+        let height = style == .compact ? min(room, contentHeight ?? room) : room
+        let y = min(openingTop ?? top + (room - height) / 2, top + room - height)
+        return CGRect(x: 12 + (available - width) / 2, y: max(top, y), width: width, height: height)
     }
 
     private var zoomRect: CGRect {
@@ -498,13 +520,15 @@ struct GrowDetailOverlay: View {
                 close()
             }
         }
+        // Rotating or resizing centres it afresh.
+        .onChange(of: canvasSize.width) { _, _ in openingTop = nil }
         .onChange(of: allGames.count) { _, _ in
             if shownID != nil, shownGame == nil { finish() }
         }
         .task { GrowBlur.warmUp() }
         .onDisappear {
             sources.setAway(nil)
-            sources.isPageHidden = false
+            sources.pageOpacity = 1
         }
     }
 
@@ -514,13 +538,17 @@ struct GrowDetailOverlay: View {
             isExpandedLayout: true,
             onDeleteDismiss: onClose,
             onCloseInspector: onClose,
-            grow: GrowSlots(isFlying: isFlying && origin[.cover] != nil, showsSessions: showsSessions, coverWidth: min(320, max(180, cardRect.width * 0.3)), flyingParts: [.cover]) { part, rect in
+            grow: GrowSlots(isFlying: isFlying && origin[.cover] != nil, showsSessions: showsSessions, coverWidth: min(320, max(180, cardRect.width * (style == .compact ? 0.34 : 0.3))), flyingParts: [.cover], style: style, report: { part, rect in
                 // Measured under a moving transform, so it jitters by fractions of a point. Following that would
                 // move the transform, which moves the measurement, forever.
                 guard part == .cover, !rect.isClose(to: coverSlot) else { return }
                 coverSlot = rect
                 startFlight()
-            }
+            }, reportHeight: { height in
+                guard abs(height - (contentHeight ?? 0)) > 1 else { return }
+                // Once open, the card eases to its new height, as when About is expanded.
+                withAnimation(hasStarted && !isFlying && !reduceMotion ? Motion.snappy : nil) { contentHeight = height.rounded(.up) }
+            })
         )
         .id(opening)
         .modifier(
@@ -553,6 +581,10 @@ struct GrowDetailOverlay: View {
         sources.setAway(nil)
         origin = measure(id)
         coverSlot = nil
+        contentHeight = nil
+        openingTop = nil
+        let game = allGames.first { $0.id == id }
+        style = preferredStyle == .artwork && !TrailerStore.shared.media(for: game?.igdbId).isEmpty ? .artwork : .compact
         progress = 0
         isFlying = true
         hasStarted = false
@@ -598,9 +630,10 @@ struct GrowDetailOverlay: View {
             guard current == generation, let id = shownID else { return }
             // Same frame as the flying cover appearing on top of it.
             if origin[.cover] != nil { sources.setAway(id) }
+            openingTop = style == .compact ? cardRect.minY : nil
             withAnimation(reduceMotion ? Motion.fade : Self.spring, completionCriteria: .removed) {
                 progress = 1
-                sources.isPageHidden = true
+                sources.pageOpacity = style == .compact ? 0.3 : 0
             } completion: {
                 if current == generation { isFlying = false }
             }
@@ -622,7 +655,7 @@ struct GrowDetailOverlay: View {
         withAnimation(.easeOut(duration: 0.1)) { showsSessions = false }
         withAnimation(reduceMotion ? Motion.fade : Self.spring, completionCriteria: .removed) {
             progress = 0
-            sources.isPageHidden = false
+            sources.pageOpacity = 1
         } completion: {
             if current == generation { finish() }
         }
@@ -631,7 +664,7 @@ struct GrowDetailOverlay: View {
     private func finish() {
         // The card's own cover returns in the same frame the flying one leaves, in the same place.
         sources.setAway(nil)
-        sources.isPageHidden = false
+        sources.pageOpacity = 1
         shownID = nil
         backdrop = nil
         isArtCard = false

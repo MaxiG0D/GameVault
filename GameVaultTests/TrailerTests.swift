@@ -34,7 +34,7 @@ struct TrailerTests {
         let file = temporaryFile()
         let first = GameTrailer(id: "one", name: "Launch Trailer")
         let second = GameTrailer(id: "two", name: "Trailer")
-        let store = TrailerStore(fileURL: file, fetch: { _ in [5: [first, second]] })
+        let store = TrailerStore(fileURL: file, fetch: { _ in [5: GameMedia(trailers: [first, second])] })
         await store.refresh([5])
         store.markBlocked(first)
 
@@ -129,4 +129,24 @@ private final class TestCalls: @unchecked Sendable {
     private var calls: [[Int]] = []
     var all: [[Int]] { lock.withLock { calls } }
     func add(_ ids: [Int]) { lock.withLock { calls.append(ids) } }
+}
+
+struct DetailMediaTests {
+    @Test func trailerLeadsAndScreenshotsFillTheSmallPlaces() {
+        let one = GameTrailer(id: "one", name: "Launch Trailer")
+        let two = GameTrailer(id: "two", name: "Trailer")
+
+        let both = DetailMedia(trailers: [one, two], screenshots: ["a", "b", "c"])
+        #expect(both.large == .trailer(one))
+        #expect(both.small == [.screenshot("a"), .screenshot("b")])
+
+        let noShots = DetailMedia(trailers: [one, two], screenshots: [])
+        #expect(noShots.small == [.trailer(two)])
+
+        let noTrailer = DetailMedia(trailers: [], screenshots: ["a", "b"])
+        #expect(noTrailer.large == .screenshot("a"))
+        #expect(noTrailer.small == [.screenshot("b")])
+
+        #expect(DetailMedia(trailers: [], screenshots: []).large == nil)
+    }
 }

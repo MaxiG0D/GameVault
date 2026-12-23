@@ -30,6 +30,8 @@ struct GameDetailView: View {
     @State private var loadedCoverURLString: String?
     @State private var sideInsets = EdgeInsets()
     @State private var isOnScreen = false
+    @State private var mediaImages: [DetailMedia.Item: PlatformImage] = [:]
+    @State private var missingImages: Set<DetailMedia.Item> = []
     /// The banner still sits behind the clock in the Duo's side strip.
     @State private var isArtBehindClock = true
     @State private var isArtDarkBehindClock: Bool?
@@ -162,9 +164,10 @@ struct GameDetailView: View {
                         }
                         .padding(.horizontal, isExpandedLayout ? 26 : 20)
                         .padding(.top, isExpandedLayout ? 22 : 16)
-                        .padding(.bottom, 40)
+                        .padding(.bottom, grow == nil ? 40 : 30)
                         .frame(maxWidth: grow != nil ? .infinity : (isExpandedLayout ? 720 : 640), alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: isExpandedLayout ? .center : .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { grow?.reportHeight($0) }
                     }
                     .frame(maxWidth: .infinity)
                     .background(alignment: .top) {
@@ -187,6 +190,9 @@ struct GameDetailView: View {
                     }
                 }
                 .scrollClipDisabled(grow == nil)
+                // A card fitted to its content must not make room for a scroll bar and rewrap.
+                .scrollIndicators(grow?.style == .compact ? .hidden : .automatic)
+                .scrollBounceBehavior(grow == nil ? .automatic : .basedOnSize)
                 .onGeometryChange(for: EdgeInsets.self) { proxy in
                     EdgeInsets(top: 0, leading: proxy.safeAreaInsets.leading, bottom: 0, trailing: proxy.safeAreaInsets.trailing)
                 } action: { sideInsets = $0 }
@@ -448,6 +454,15 @@ struct GameDetailView: View {
                 }
             }
             await titles
+            guard grow?.style == .artwork else { return }
+            let media = DetailMedia(game: game)
+            let images = await media.loadImages()
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion)) {
+                mediaImages = images
+                // A picture that could not load leaves no empty box behind.
+                missingImages = Set(media.items.filter { images[$0] == nil })
+            }
         }
     }
 
@@ -582,9 +597,18 @@ struct GameDetailView: View {
                 )
                 .gvGrowSlot(grow, .cover)
 
-                if grow?.showsSessions == true {
-                    sessionsSection
-                        .transition(.opacity)
+                if !sessionsSitBesideCover {
+                    waitingSessions
+                }
+
+                if grow?.style == .artwork {
+                    let media = DetailMedia(game: game)
+                    let small = media.small.filter { !missingImages.contains($0) }
+                    if !small.isEmpty {
+                        VStack(spacing: 12) {
+                            ForEach(small, id: \.self) { mediaTile($0, isLarge: false) }
+                        }
+                    }
                 }
             }
             .frame(width: grow?.coverWidth)
@@ -598,10 +622,37 @@ struct GameDetailView: View {
                 if hasAboutContent {
                     aboutGameSection
                 }
+
+                if grow?.style == .artwork, let large = DetailMedia(game: game).large, !missingImages.contains(large) {
+                    mediaTile(large, isLarge: true)
+                        .padding(.top, 24)
+                }
+
+                if sessionsSitBesideCover {
+                    waitingSessions
+                        .padding(.top, 24)
+                }
             }
             .padding(.top, 26)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// A compact card puts a few of them under About. A long list, or a rating and review above, would push them
+    /// out of sight there, so then they stay under the cover.
+    private var sessionsSitBesideCover: Bool {
+        grow?.style == .compact && !showsRatingAndReview && game.sortedSessions.count <= 4
+    }
+
+    private var waitingSessions: some View {
+        sessionsSection
+            .opacity(grow?.showsSessions == true ? 1 : 0)
+            .allowsHitTesting(grow?.showsSessions == true)
+    }
+
+    private func mediaTile(_ item: DetailMedia.Item, isLarge: Bool) -> some View {
+        let cached = DetailMedia(game: game).cachedImages
+        return DetailMediaTile(item: item, isLarge: isLarge, image: mediaImages[item] ?? cached[item], trailers: game.trailers)
     }
 
     private func floatingButtons(onClose: @escaping () -> Void) -> some View {
