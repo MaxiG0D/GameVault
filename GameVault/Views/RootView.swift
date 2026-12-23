@@ -95,6 +95,7 @@ struct RootView: View {
         #endif
         .task(id: igdbIDs) {
             await TrailerStore.shared.refresh(igdbIDs)
+            await DetailMedia.prefetch(igdbIDs: igdbIDs)
         }
         .task {
             drainPendingMacOpenURLs()

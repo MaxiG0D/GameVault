@@ -133,16 +133,16 @@ actor IGDBClient {
         return map
     }
 
-    func fetchTrailers(gameIDs: [Int]) async throws -> [Int: [GameTrailer]] {
+    func fetchMedia(gameIDs: [Int]) async throws -> [Int: GameMedia] {
         let uniqueIDs = Array(Set(gameIDs.filter { $0 > 0 })).sorted()
-        var map: [Int: [GameTrailer]] = [:]
+        var map: [Int: GameMedia] = [:]
         for start in stride(from: 0, to: uniqueIDs.count, by: 500) {
             let ids = uniqueIDs[start..<min(start + 500, uniqueIDs.count)]
-            let body = "fields videos.name, videos.video_id; where id = (\(ids.map(String.init).joined(separator: ","))); limit \(ids.count);"
+            let body = "fields videos.name, videos.video_id, screenshots.image_id; where id = (\(ids.map(String.init).joined(separator: ","))); limit \(ids.count);"
             let data = try await performIGDBRequest(endpoint: "games", body: body)
             do {
                 for dto in try JSONDecoder().decode([IGDBVideosDTO].self, from: data) {
-                    map[dto.id] = GameTrailer.ranked(dto.trailers)
+                    map[dto.id] = GameMedia(trailers: GameTrailer.ranked(dto.trailers), screenshots: dto.screenshotIDs)
                 }
             } catch {
                 throw IGDBError.decodingError(error.localizedDescription)

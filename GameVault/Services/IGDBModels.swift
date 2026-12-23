@@ -311,8 +311,21 @@ struct IGDBVideosDTO: Decodable, Sendable {
         }
     }
 
+    struct ScreenshotDTO: Decodable, Sendable {
+        let imageID: String?
+
+        enum CodingKeys: String, CodingKey {
+            case imageID = "image_id"
+        }
+    }
+
     let id: Int
     let videos: [VideoDTO]?
+    let screenshots: [ScreenshotDTO]?
+
+    var screenshotIDs: [String] {
+        (screenshots ?? []).compactMap(\.imageID)
+    }
 
     var trailers: [GameTrailer] {
         (videos ?? []).compactMap { video in
