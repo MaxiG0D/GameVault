@@ -700,7 +700,7 @@ struct TimelineView: View {
                     cornerRadius: coverCornerRadius,
                     elevation: isExpandedCanvas ? .subtle : .none
                 )
-                .gvGrowSource(game.id, .cover)
+                .gvGrowSource(game.id, .cover, zoomCorner: coverCornerRadius)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {

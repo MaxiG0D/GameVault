@@ -4,8 +4,7 @@ import SwiftUI
 struct AdaptiveCanvasBrowser<Content: View>: View {
     @Binding var selectedGameID: UUID?
     let allGames: [GameEntry]
-    /// Narrow screens zoom the tapped card into its page instead of sliding.
-    var zoomsFromCards = false
+    var hasSearchField = false
     @ViewBuilder let content: () -> Content
 
     @Environment(AppCoordinator.self) private var coordinator
@@ -59,9 +58,10 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                     .zIndex(1)
                 }
             } else {
+                // Narrow screens zoom the tapped card into its page instead of sliding.
                 NavigationStack(path: $compactPath) {
                     content()
-                        .modifier(GrowZoomRoot(isOn: zoomsFromCards))
+                        .modifier(GrowZoomRoot(isPageOpen: !compactPath.isEmpty, hasSearchField: hasSearchField))
                         .navigationDestination(for: UUID.self) { id in
                             if let game = allGames.first(where: { $0.id == id }) {
                                 GameDetailView(
@@ -70,7 +70,7 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                                     onDeleteDismiss: { selectedGameID = nil }
                                 )
                                 .modifier(GrowZoomDestination(
-                                    sourceID: zoomsFromCards ? id : nil,
+                                    sourceID: id,
                                     namespace: zoomNamespace
                                 ))
                             } else {
@@ -79,7 +79,7 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
                         }
                 }
                 #if os(iOS)
-                .environment(\.gvZoomNamespace, zoomsFromCards ? zoomNamespace : nil)
+                .environment(\.gvZoomNamespace, zoomNamespace)
                 #endif
             }
         }
@@ -113,51 +113,104 @@ struct AdaptiveCanvasBrowser<Content: View>: View {
 }
 
 private struct GrowZoomDestination: ViewModifier {
-    let sourceID: UUID?
+    let sourceID: UUID
     let namespace: Namespace.ID
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if let sourceID {
-            content.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
-        } else {
-            content
-        }
+        content
+            .background { ZoomBackCover().frame(width: 0, height: 0) }
+            .navigationTransition(.zoom(sourceID: sourceID, in: namespace))
         #else
         content
         #endif
     }
 }
 
+#if os(iOS)
+/// Going back within a second or so of opening, iOS reuses parts of the opening zoom and draws them at the wrong size
+/// for a frame or two: a white screen with a tiny page. A still of the screen hides those frames.
+private struct ZoomBackCover: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        /// Past this, the opening zoom is long gone and the way back starts clean.
+        private static let settleTime: CFTimeInterval = 2
+
+        private var openedAt: CFTimeInterval = 0
+        private var still: UIView?
+        private var link: CADisplayLink?
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            openedAt = CACurrentMediaTime()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            // A dragged page follows the finger, so it is never held still.
+            guard animated, transitionCoordinator?.isInteractive != true,
+                  CACurrentMediaTime() - openedAt < Self.settleTime,
+                  let window = view.window,
+                  let still = window.snapshotView(afterScreenUpdates: false) else { return }
+            still.isUserInteractionEnabled = false
+            window.addSubview(still)
+            self.still = still
+            link = CADisplayLink(target: self, selector: #selector(tick))
+            link?.add(to: .main, forMode: .common)
+        }
+
+        /// One refresh is enough. Any longer and the page would skip ahead when the still comes off.
+        @objc private func tick() {
+            link?.invalidate()
+            link = nil
+            still?.removeFromSuperview()
+            still = nil
+        }
+    }
+}
+#endif
+
 /// Keeps the cards still while a page starts to zoom back into one. iOS works out the way back before the title bar
 /// has returned and with the cards still shrunk, then corrects itself in one frame, and the page visibly jumps.
 private struct GrowZoomRoot: ViewModifier {
-    let isOn: Bool
+    let isPageOpen: Bool
+    let hasSearchField: Bool
 
-    @State private var top: CGFloat?
+    /// The bar's height as a fixed inset, so the bar can come and go without moving the cards.
+    @State private var heldHeight: CGFloat?
+    @State private var barHeight: CGFloat?
     @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if isOn {
-            content
-                // The bar's height as a fixed inset, so the bar can come and go without moving the cards.
-                .safeAreaPadding(.top, top ?? 0)
-                .ignoresSafeArea(.container, edges: top == nil ? [] : .top)
-                .background { ShrinkDecoy().ignoresSafeArea() }
-                .background {
-                    Color.clear.onGeometryChange(for: CGSize.self) {
-                        CGSize(width: $0.size.width, height: $0.safeAreaInsets.top)
-                    } action: { size in
+        content
+            .safeAreaPadding(.top, heldHeight ?? 0)
+            .ignoresSafeArea(.container, edges: heldHeight == nil ? [] : .top)
+            .background { ShrinkDecoy().ignoresSafeArea() }
+            .background {
+                Color.clear.onGeometryChange(for: CGSize.self) {
+                    CGSize(width: $0.size.width, height: $0.safeAreaInsets.top)
+                } action: { size in
+                    if hasSearchField {
+                        if !isPageOpen { barHeight = size.height }
+                    } else if size.width != width || size.height > (heldHeight ?? 0) {
                         // Lower at the same width only means that the bar is away for a moment.
-                        guard size.width != width || size.height > (top ?? 0) else { return }
                         width = size.width
-                        top = size.height
+                        heldHeight = size.height
                     }
                 }
-        } else {
-            content
-        }
+            }
+            // A search field moves the list as it opens, so there the height is held only around an open page.
+            .onChange(of: isPageOpen) { _, isOpen in
+                if hasSearchField, isOpen { heldHeight = barHeight }
+            }
+            .task(id: isPageOpen) {
+                guard hasSearchField, !isPageOpen, heldHeight != nil else { return }
+                try? await Task.sleep(for: .seconds(0.8))
+                if !Task.isCancelled { heldHeight = nil }
+            }
         #else
         content
         #endif

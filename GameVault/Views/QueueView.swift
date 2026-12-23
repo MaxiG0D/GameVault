@@ -424,7 +424,7 @@ struct QueueView: View {
                         .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                 }
             }
-            .gvGrowSource(game.id, .cover)
+            .gvGrowSource(game.id, .cover, zoomCorner: 10)
             .gvLanding(game.id)
 
             Text(game.title)
@@ -524,7 +524,7 @@ struct QueueView: View {
                         .strokeBorder(inspected ? Color.accentColor : Color.clear, lineWidth: 2)
                         .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: inspected)
                 }
-                .gvGrowSource(game.id, .cover)
+                .gvGrowSource(game.id, .cover, zoomCorner: 10)
                 .gvLanding(game.id)
 
                 Text(game.title)
@@ -1189,6 +1189,7 @@ private struct QueueRowContent: View {
             }
 
             CoverPosterView(title: row.title, urlString: row.coverURLString, width: Self.coverWidth, cornerRadius: 7)
+                .gvGrowSource(row.id, .cover, zoomCorner: 7)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
@@ -1232,6 +1233,7 @@ private struct QueueCollectionView: UIViewRepresentable {
     func makeUIView(context: Context) -> UICollectionView {
         let coordinator = context.coordinator
         coordinator.darkTheme = darkTheme
+        coordinator.zoomNamespace = context.environment.gvZoomNamespace
         coordinator.onSelect = onSelect
         coordinator.onReorder = onReorder
         coordinator.onStartPlaying = onStartPlaying
@@ -1248,6 +1250,7 @@ private struct QueueCollectionView: UIViewRepresentable {
         let coordinator = context.coordinator
         let themeChanged = coordinator.darkTheme != darkTheme
         coordinator.darkTheme = darkTheme
+        coordinator.zoomNamespace = context.environment.gvZoomNamespace
         coordinator.onSelect = onSelect
         coordinator.onReorder = onReorder
         coordinator.onStartPlaying = onStartPlaying
@@ -1266,6 +1269,8 @@ private struct QueueCollectionView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UICollectionViewDelegate {
         var darkTheme: DarkTheme = .charcoal
+        /// Hosted rows don't inherit it from the list.
+        var zoomNamespace: Namespace.ID?
         var onSelect: ((UUID) -> Void)?
         var onReorder: (([UUID]) -> Void)?
         var onStartPlaying: ((UUID) -> Void)?
@@ -1352,6 +1357,7 @@ private struct QueueCollectionView: UIViewRepresentable {
                 cell.automaticallyUpdatesBackgroundConfiguration = false
                 cell.contentConfiguration = UIHostingConfiguration {
                     QueueRowContent(row: row)
+                        .environment(\.gvZoomNamespace, self.zoomNamespace)
                 }
                 .margins(.vertical, 4)
                 .margins(.leading, 20)
