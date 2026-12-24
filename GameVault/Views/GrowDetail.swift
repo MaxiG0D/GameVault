@@ -236,7 +236,7 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
     let to: CGRect
     /// Whether the surface starts as a card on the page, rather than around a lone cover.
     let hasCard: Bool
-    /// That card shows the cover art too, so the art has to start framed as it is there.
+    /// That card shows the cover art too, so the surface starts shaded like it.
     let fromArt: Bool
     let backdrop: CGImage?
     var progress: CGFloat
@@ -265,7 +265,7 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
             .offset(x: view.minX - rect.minX, y: view.minY - rect.minY)
             .opacity(hasCard ? ramp(progress, 0.1, 0.55) : ramp(progress, 0.22, 0.62))
             .frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: .topLeading)
-            .background { GrowBackdrop(image: backdrop, cardness: fromArt ? 1 - min(1, spread) : 0) }
+            .background { GrowBackdrop(image: backdrop, card: fromArt ? surface.size : nil, cardness: fromArt ? 1 - min(1, spread) : 0) }
             .clipShape(shape)
             // Clipping hides what runs past the card but leaves it tappable.
             .contentShape(shape)
@@ -279,7 +279,9 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
 /// Fills whatever size the card is at that moment. The blur is baked into the image, so it costs nothing to resize.
 private struct GrowBackdrop: View {
     let image: CGImage?
-    /// 1 frames and shades the art like the Now Playing card (`PlayingView`'s hero), 0 like the open game.
+    /// The size of the Now Playing card (`PlayingView`'s hero) when opening from it.
+    let card: CGSize?
+    /// 1 shades the art like that card, 0 like the open game.
     let cardness: CGFloat
 
     var body: some View {
@@ -320,18 +322,16 @@ private struct GrowBackdrop: View {
             .clipped()
     }
 
+    /// Framed as on the Now Playing card at every size: 8 points past each side, hung from the top edge. The art only
+    /// grows with the surface, so it never slides underneath it.
     private func frame(of image: CGImage, in size: CGSize) -> CGRect {
-        let art = CGSize(width: max(image.width, 1), height: max(image.height, 1))
-        func filled(_ box: CGSize) -> CGSize {
-            let scale = max(box.width / art.width, box.height / art.height)
-            return CGSize(width: art.width * scale, height: art.height * scale)
-        }
-        let full = filled(size)
-        let open = CGRect(x: (size.width - full.width) / 2, y: (size.height - full.height) / 2, width: full.width, height: full.height)
-        // The card's art: 8 points past each side, from its top, raised by 8% of the card's height.
-        let banner = filled(CGSize(width: size.width + 16, height: size.height + 16))
-        let card = CGRect(x: (size.width - banner.width) / 2, y: -8 - size.height * 0.08, width: banner.width, height: banner.height)
-        return mix(open, card, cardness)
+        let aspect = CGFloat(max(image.height, 1)) / CGFloat(max(image.width, 1))
+        func width(filling box: CGSize) -> CGFloat { max(box.width + 16, (box.height + 16) / aspect) }
+        // How far the card raises its art, for each point of the art's width. Without a card, a typical one.
+        let raise = card.map { (8 + $0.height * 0.08) / width(filling: $0) } ?? 0.03
+        // Never so narrow that raising it uncovers the bottom.
+        let fitted = max(width(filling: size), size.height / max(aspect - raise, 0.1))
+        return CGRect(x: (size.width - fitted) / 2, y: -raise * fitted, width: fitted, height: fitted * aspect)
     }
 }
 
