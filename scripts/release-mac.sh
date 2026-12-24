@@ -104,7 +104,16 @@ cat > "$OUT/ExportOptions.plist" <<PLIST
 	<key>teamID</key>
 	<string>$TEAM</string>
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Developer ID Application</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.maxgariepy.GameVault</key>
+		<string>GameVault Mac Developer ID</string>
+		<key>com.maxgariepy.GameVault.Widgets</key>
+		<string>GameVault Widgets Mac Developer ID</string>
+	</dict>
 </dict>
 </plist>
 PLIST
@@ -113,8 +122,7 @@ echo "==> Exporting Developer ID app"
 xcodebuild -exportArchive \
   -archivePath "$OUT/GameVault.xcarchive" \
   -exportPath "$OUT/export" \
-  -exportOptionsPlist "$OUT/ExportOptions.plist" \
-  "${XCODE_AUTH_ARGS[@]}" | tail -n 10
+  -exportOptionsPlist "$OUT/ExportOptions.plist" | tail -n 10
 
 APP="$OUT/export/GameVault.app"
 [ -d "$APP" ] || { echo "Expected exported app at $APP" >&2; exit 1; }
