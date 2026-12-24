@@ -140,6 +140,11 @@ final class TrailerStore {
         return GameMedia(trailers: trailers(for: igdbID), screenshots: entry.screenshots ?? [])
     }
 
+    /// Whether IGDB has answered for this game, even with nothing.
+    func knows(_ igdbID: Int) -> Bool {
+        saved.games[igdbID]?.screenshots != nil
+    }
+
     func refresh(_ igdbIDs: [Int]) async {
         let date = now()
         let due = Set(igdbIDs).filter { id in

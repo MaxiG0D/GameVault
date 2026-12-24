@@ -7,8 +7,8 @@ struct DetailMedia {
         case screenshot(String)
     }
 
-    let large: Item?
-    let small: [Item]
+    private(set) var large: Item?
+    private(set) var small: [Item]
 
     /// A trailer leads; screenshots fill the small places first, other trailers what is left.
     init(trailers: [GameTrailer], screenshots: [String]) {
@@ -21,9 +21,18 @@ struct DetailMedia {
         small = Array((shots + trailers.dropFirst().map(Item.trailer)).prefix(2))
     }
 
-    @MainActor init(game: GameEntry) {
-        let media = TrailerStore.shared.media(for: game.igdbId)
+    @MainActor init(igdbID: Int?) {
+        let media = TrailerStore.shared.media(for: igdbID)
         self.init(trailers: media.trailers, screenshots: media.screenshots)
+    }
+
+    @MainActor init(game: GameEntry) {
+        self.init(igdbID: game.igdbId)
+    }
+
+    mutating func keep(_ isKept: (Item) -> Bool) {
+        small.removeAll { !isKept($0) }
+        if let first = large, !isKept(first) { large = small.isEmpty ? nil : small.removeFirst() }
     }
 
     static func urls(for item: Item, isLarge: Bool) -> [String] {
@@ -36,19 +45,38 @@ struct DetailMedia {
     }
 }
 
+/// Opens full screen: a trailer in the player, a screenshot in the viewer.
 struct DetailMediaTile: View {
+    static let cornerRadius: CGFloat = 14
+
     let item: DetailMedia.Item
     let isLarge: Bool
+    /// Width over height. Nil keeps the shape of the game card.
+    var ratio: CGFloat?
     let image: PlatformImage?
-    /// The game's trailers, so the tapped one can play first with the rest after it.
-    let trailers: [GameTrailer]
+    /// Everything the game has, so the tapped one can open with the rest after it.
+    let all: GameMedia
+
+    /// Holds the tile's place without redrawing it on every scroll.
+    private final class Place { var frame = CGRect.zero }
 
     @Environment(AppCoordinator.self) private var coordinator
+    @State private var place = Place()
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        let picture = Color.primary.opacity(0.06)
-            .aspectRatio(isLarge ? 16 / 9 : 2.2, contentMode: .fit)
+        Button(action: open) {
+            picture
+        }
+        .buttonStyle(TactileButtonStyle())
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place.frame = $0 }
+        .opacity(isAway ? 0 : 1)
+        .accessibilityLabel(label)
+    }
+
+    private var picture: some View {
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        return Color.primary.opacity(0.06)
+            .aspectRatio(ratio ?? (isLarge ? 16 / 9 : 2.2), contentMode: .fit)
             .overlay {
                 if let image {
                     Image(platformImage: image)
@@ -59,13 +87,8 @@ struct DetailMediaTile: View {
             }
             .clipShape(shape)
             .overlay { shape.strokeBorder(Color.primary.opacity(0.11), lineWidth: 1) }
-            .contentShape(shape)
-
-        if case .trailer(let trailer) = item {
-            Button {
-                coordinator.playingTrailers = [trailer] + trailers.filter { $0 != trailer }
-            } label: {
-                picture.overlay {
+            .overlay {
+                if case .trailer = item {
                     Image(systemName: "play.fill")
                         .font(.system(size: isLarge ? 20 : 13))
                         .foregroundStyle(.white)
@@ -73,10 +96,29 @@ struct DetailMediaTile: View {
                         .background(.black.opacity(0.55), in: Circle())
                 }
             }
-            .buttonStyle(TactileButtonStyle())
-            .accessibilityLabel("Play \(TrailerStore.shared.title(for: trailer))")
-        } else {
-            picture.accessibilityHidden(true)
+            .contentShape(shape)
+    }
+
+    private var isAway: Bool {
+        if case .screenshot(let id) = item { coordinator.flyingScreenshot == id } else { false }
+    }
+
+    private var label: String {
+        switch item {
+        case .trailer(let trailer): "Play \(TrailerStore.shared.title(for: trailer))"
+        case .screenshot: "Open Screenshot"
+        }
+    }
+
+    private func open() {
+        guard !coordinator.isShowingMedia else { return }
+        switch item {
+        case .trailer(let trailer):
+            coordinator.playingTrailers = [trailer] + all.trailers.filter { $0 != trailer }
+        case .screenshot(let id):
+            coordinator.openScreenshots = OpenScreenshots(
+                ids: all.screenshots.contains(id) ? all.screenshots : [id], start: id, image: image, frame: place.frame
+            )
         }
     }
 }

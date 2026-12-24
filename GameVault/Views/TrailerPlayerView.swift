@@ -331,7 +331,7 @@ struct TrailerPlayerView: View {
 
 #if os(macOS)
 /// Fades the window's bar with the player. SwiftUI can only switch it on and off, which snaps.
-private struct TitlebarFade: NSViewRepresentable {
+struct TitlebarFade: NSViewRepresentable {
     let isHidden: Bool
     let duration: TimeInterval
 

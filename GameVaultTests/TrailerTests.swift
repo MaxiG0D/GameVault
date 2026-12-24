@@ -46,6 +46,31 @@ struct TrailerTests {
         try? FileManager.default.removeItem(at: file)
     }
 
+    @Test func storeKnowsGamesThatHaveNothing() async {
+        let file = temporaryFile()
+        let store = TrailerStore(fileURL: file, fetch: { _ in [:] })
+        #expect(!store.knows(5))
+        await store.refresh([5])
+        #expect(store.knows(5))
+        #expect(store.media(for: 5).isEmpty)
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    @Test func picturesThatDidNotLoadLeaveNoGap() {
+        let trailer = GameTrailer(id: "one", name: "Trailer")
+        var media = DetailMedia(trailers: [trailer], screenshots: ["a", "b"])
+        media.keep { $0 != .trailer(trailer) }
+        #expect(media.items == [.screenshot("a"), .screenshot("b")])
+        media.keep { _ in false }
+        #expect(media.items.isEmpty)
+    }
+
+    @Test func screenshotFitsItsScreen() {
+        let shot = CGSize(width: 1920, height: 1080)
+        #expect(ScreenshotViewer.fit(shot, in: CGSize(width: 480, height: 800)) == CGRect(x: 0, y: 265, width: 480, height: 270))
+        #expect(ScreenshotViewer.fit(shot, in: CGSize(width: 1600, height: 450)) == CGRect(x: 400, y: 0, width: 800, height: 450))
+    }
+
     @Test func storeAsksAgainOnlyAfterADay() async {
         let file = temporaryFile()
         let clock = TestClock()

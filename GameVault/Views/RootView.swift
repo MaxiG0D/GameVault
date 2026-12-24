@@ -81,18 +81,8 @@ struct RootView: View {
 
         mainContent
             .background(Color.gvBackground)
-        #if os(macOS)
-        .overlay {
-            TrailerPlayerView(trailers: coordinator.playingTrailers, pageColorScheme: colorScheme) { coordinator.playingTrailers = [] }
-        }
-        #else
-        .fullScreenCover(isPresented: trailerIsPresented) {
-            TrailerPlayerView(trailers: coordinator.playingTrailers, pageColorScheme: colorScheme, onClosed: closeTrailer)
-                .presentationBackground(.clear)
-        }
-        // The player fades itself in and out.
-        .transaction(value: coordinator.playingTrailers.isEmpty) { $0.disablesAnimations = true }
-        #endif
+            // Add Game covers the window, so it shows them itself.
+            .modifier(MediaCover(isActive: !coordinator.showingAddGame))
         .task(id: igdbIDs) {
             await TrailerStore.shared.refresh(igdbIDs)
             await DetailMedia.prefetch(igdbIDs: igdbIDs)
@@ -207,21 +197,6 @@ struct RootView: View {
     private var igdbIDs: [Int] {
         allGames.compactMap(\.igdbId).sorted()
     }
-
-    #if os(iOS)
-    private var trailerIsPresented: Binding<Bool> {
-        Binding(
-            get: { !coordinator.playingTrailers.isEmpty },
-            set: { if !$0 { closeTrailer() } }
-        )
-    }
-
-    private func closeTrailer() {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { coordinator.playingTrailers = [] }
-    }
-    #endif
 
     private func landAddedGame() {
         guard let id = coordinator.pendingLandingID else { return }

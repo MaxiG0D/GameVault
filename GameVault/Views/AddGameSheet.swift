@@ -64,20 +64,24 @@ struct AddGameSheet: View {
         /// Largest first, with the number of lines allowed at each size.
         let titles: [(size: CGFloat, lines: Int)]
 
-        init(_ canvas: Canvas) {
+        init(_ canvas: Canvas, hasMedia: Bool) {
             let width = canvas.fullWidth, height = canvas.fullHeight
             isSide = width > height
 
             if isSide {
                 isSmall = height < 560
-                sharesRow = isSmall
+                sharesRow = isSmall || hasMedia
                 margin = isSmall ? 20 : 28
                 coverWidth = height * 2 / 3
                 let trailing = canvas.insets.trailing > 0 ? canvas.insets.trailing + 10 : isSmall ? 16 : 28
                 columnWidth = width - canvas.insets.leading - coverWidth - margin - trailing
-                titles = isSmall
-                    ? [(37, 2), (32, 3), (27, 4)]
-                    : [(46, 2), (42, 3), (36, 4), (31, 5)]
+                titles = switch (isSmall, hasMedia) {
+                case (true, false): [(37, 2), (32, 3), (27, 4)]
+                case (false, false): [(46, 2), (42, 3), (36, 4), (31, 5)]
+                // The pictures take the room of the larger sizes.
+                case (true, true): [(32, 2), (27, 3)]
+                case (false, true): [(40, 2), (36, 2), (30, 3), (26, 4)]
+                }
             } else {
                 isSmall = width < 540
                 sharesRow = true
@@ -92,7 +96,7 @@ struct AddGameSheet: View {
                 coverWidth = min(520, width - sideRoom * 2)
                 columnWidth = min(640, width - margin * 2)
                 titles = isSmall
-                    ? [(39, 1), (34, 2), (29, 3)]
+                    ? hasMedia ? [(39, 1), (34, 1), (29, 2), (26, 3)] : [(39, 1), (34, 2), (29, 3)]
                     : [(54, 1), (46, 2), (38, 3)]
             }
         }
@@ -138,6 +142,9 @@ struct AddGameSheet: View {
     @State private var hidesDepartingBadge = false
     @State private var backdrop: (image: PlatformImage, tone: CoverTone)?
     @State private var isAdding = false
+    /// Nil until IGDB has said what there is.
+    @State private var media: DetailMedia?
+    @State private var mediaImages: [DetailMedia.Item: PlatformImage] = [:]
     @State private var canvas = Canvas()
     /// The widest line of the chosen game's title or byline.
     @State private var headingWidth: CGFloat = 0
@@ -267,14 +274,22 @@ struct AddGameSheet: View {
         .task {
             guard isIGDBConfigured else { return }
             let games = await PopularGames.load()
-            guard games.map(\.id) != popularGames.map(\.id) else { return }
+            guard games.map(\.id) != popularGames.map(\.id) else {
+                await TrailerStore.shared.refresh(games.map(\.id))
+                return
+            }
             withAnimation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion)) {
                 popularGames = games
             }
+            await TrailerStore.shared.refresh(games.map(\.id))
         }
         .task(id: chosenID) {
             await loadBackdrop()
         }
+        .task(id: chosenID) {
+            await loadMedia()
+        }
+        .modifier(MediaCover(isActive: true))
         .sensoryFeedback(.success, trigger: isAdding) { _, adding in adding }
     }
 
@@ -341,7 +356,7 @@ struct AddGameSheet: View {
                 flowView
                     .overlay(alignment: .top) { macCorners }
                     // Also turns off this screen's Escape and Return while Details is up.
-                    .disabled(!path.isEmpty)
+                    .disabled(!path.isEmpty || coordinator.isShowingMedia)
                     .accessibilityHidden(!path.isEmpty)
 
                 if !path.isEmpty {
@@ -491,7 +506,7 @@ struct AddGameSheet: View {
     }
 
     private var chosenLayout: ChosenLayout {
-        ChosenLayout(canvas)
+        ChosenLayout(canvas, hasMedia: hasMedia)
     }
 
     // MARK: - Search
@@ -672,9 +687,13 @@ struct AddGameSheet: View {
                         let shown = proxy.frame(in: .scrollView).maxY / max(1, proxy.size.height)
                         return content.opacity(fades ? min(1, max(0, (shown - 0.5) / 0.4)) : 1)
                     }
-                Spacer(minLength: 20)
+                Spacer(minLength: hasMedia ? 14 : 20)
+                if hasMedia {
+                    sideMedia(layout)
+                    Spacer(minLength: 14)
+                }
                 statusPicker(layout)
-                Spacer(minLength: 20)
+                Spacer(minLength: hasMedia ? 14 : 20)
                 if layout.sharesRow && !dynamicTypeSize.isAccessibilitySize {
                     addRow(layout)
                 } else {
@@ -688,7 +707,8 @@ struct AddGameSheet: View {
                         .modifier(Rise(isShown: isOpen, delay: 0.16, distance: 20))
                 }
             }
-            .padding(.top, max(0, 30 - canvas.insets.top) + (layout.isSmall ? 0 : 8))
+            // With pictures the title moves up beside the pencil, which its first line stays clear of.
+            .padding(.top, max(0, 30 - canvas.insets.top) + (layout.isSmall ? 0 : hasMedia ? -8 : 8))
             .padding(.bottom, max(8, 32 - canvas.insets.bottom))
             .frame(width: layout.columnWidth)
             .frame(minHeight: canvas.size.height)
@@ -713,12 +733,22 @@ struct AddGameSheet: View {
         let reachesBar = headingWidth > 2 * clearWidth - layout.columnWidth
 
         return ScrollView {
-            CoverStack(height: canvas.size.height - top - bottom, maxCoverWidth: layout.coverWidth, spacing: layout.isSmall ? 18 : 24) {
+            CoverStack(height: canvas.size.height - top - bottom, maxCoverWidth: layout.coverWidth, minCoverHeight: hasMedia ? 230 : 270, spacing: layout.isSmall ? (hasMedia ? 16 : 18) : 24) {
                 coverSlot
                 gameHeading(layout)
                     // The keyboard lifts it beside the bar's buttons, so a wide one draws in to stay clear of them.
                     .scaleEffect(isHoursFocused && reachesBar ? min(1, clearWidth / layout.columnWidth) : 1, anchor: .leading)
                     .animation(Motion.resolve(Motion.panel, reduceMotion: reduceMotion), value: isHoursFocused)
+                if hasMedia {
+                    HStack(spacing: 8) {
+                        ForEach(0..<mediaCount, id: \.self) { index in
+                            mediaTile(index, ratio: 16 / 9)
+                                .frame(width: (layout.columnWidth - 16) / 3)
+                        }
+                    }
+                    .modifier(Rise(isShown: isOpen, delay: 0.14, distance: 16))
+                    .transition(.opacity)
+                }
                 VStack(spacing: layout.isSmall ? 12 : 16) {
                     statusPicker(layout)
                     addRow(layout)
@@ -750,12 +780,99 @@ struct AddGameSheet: View {
     private func addRow(_ layout: ChosenLayout) -> some View {
         HStack(spacing: 12) {
             if status != .queued {
-                hoursField(isShort: (layout.isSide && layout.isSmall) || dynamicTypeSize >= .xxLarge)
+                hoursField(isShort: layout.isSide || dynamicTypeSize >= .xxLarge)
                     .transition(.opacity)
             }
             addButton
         }
         .modifier(Rise(isShown: isOpen, delay: 0.16, distance: 20))
+    }
+
+    // MARK: Pictures
+
+    /// Most games have them, so their places are kept until IGDB answers.
+    private var hasMedia: Bool {
+        chosenID != nil && media?.items.isEmpty != true
+    }
+
+    private var mediaCount: Int { media?.items.count ?? 3 }
+
+    /// Beside a full-height cover: the trailer over two screenshots, or a strip to swipe when the screen is short.
+    @ViewBuilder
+    private func sideMedia(_ layout: ChosenLayout) -> some View {
+        Group {
+            if layout.isSmall {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(0..<mediaCount, id: \.self) { mediaTile($0, ratio: 16 / 9).frame(width: 146) }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .mask {
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: mediaCount > 1 ? 24 : 0)
+                    }
+                }
+            } else {
+                VStack(spacing: 8) {
+                    mediaTile(0, ratio: 16 / 9, isLarge: true)
+                    if mediaCount == 3 {
+                        HStack(spacing: 8) {
+                            mediaTile(1, ratio: 2.2)
+                            mediaTile(2, ratio: 2.2)
+                        }
+                    }
+                }
+            }
+        }
+        .modifier(Rise(isShown: isOpen, delay: 0.14, distance: 16))
+        .transition(.opacity)
+    }
+
+    @ViewBuilder
+    private func mediaTile(_ index: Int, ratio: CGFloat, isLarge: Bool = false) -> some View {
+        if let media, media.items.indices.contains(index) {
+            let item = media.items[index]
+            DetailMediaTile(
+                item: item, isLarge: isLarge, ratio: ratio, image: mediaImages[item],
+                all: TrailerStore.shared.media(for: chosenID)
+            )
+        } else {
+            RoundedRectangle(cornerRadius: DetailMediaTile.cornerRadius, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+                .aspectRatio(ratio, contentMode: .fit)
+        }
+    }
+
+    private func loadMedia() async {
+        guard let id = chosenID else { return }
+        let store = TrailerStore.shared
+        if !store.knows(id) {
+            await store.refresh([id])
+            // The search may still be asking about all its results.
+            for _ in 0..<40 where !store.knows(id) {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+            }
+        }
+        guard !Task.isCancelled else { return }
+        let found = store.media(for: id)
+        var known = DetailMedia(trailers: found.trailers, screenshots: found.screenshots)
+        async let titles: Void = store.refreshTitles(found.trailers, game: title)
+        let images = await known.loadImages()
+        guard !Task.isCancelled else { return }
+        // A picture that could not load leaves no empty box behind.
+        known.keep { images[$0] != nil }
+        withAnimation(Motion.resolve(Motion.gentle, reduceMotion: reduceMotion)) {
+            media = known
+            mediaImages = images
+        }
+        // So the player opens with its pictures in place.
+        for trailer in found.trailers { await trailer.loadThumbnail() }
+        await titles
     }
 
     /// Where the flying cover lands.
@@ -985,6 +1102,8 @@ struct AddGameSheet: View {
         applyMatch(match)
         isSearchFocused = false
         backdrop = nil
+        media = TrailerStore.shared.knows(match.id) ? DetailMedia(igdbID: match.id) : nil
+        mediaImages = media?.cachedImages ?? [:]
         departingBadge = reduceMotion ? nil : libraryStatusByIGDBID[match.id]
         hidesDepartingBadge = false
         chosenID = match.id
@@ -1077,6 +1196,8 @@ struct AddGameSheet: View {
             searchResults = matches
             hasSearched = true
             searchError = nil
+            // Before one is tapped, so its page opens with its pictures' places known.
+            Task { await TrailerStore.shared.refresh(matches.map(\.id)) }
         } catch is CancellationError {
             return
         } catch let error as IGDBError where error == .missingCredentials {
@@ -1354,8 +1475,8 @@ struct ChosenScroll: ViewModifier {
 private struct CoverStack: Layout {
     let height: CGFloat
     let maxCoverWidth: CGFloat
+    var minCoverHeight: CGFloat = 270
     let spacing: CGFloat
-    private let minCoverHeight: CGFloat = 270
 
     private func heights(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat] {
         let rest = subviews.dropFirst().map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
