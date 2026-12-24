@@ -123,6 +123,11 @@ private final class DockIconController {
     }
 
     private func update() {
+        // The default is the bundle icon, which macOS already draws light or dark.
+        guard currentIcon != .defaultIcon else {
+            NSApplication.shared.applicationIconImage = nil
+            return
+        }
         guard let source = NSImage(named: currentIcon.dockAssetName) else { return }
         let appearance = NSApplication.shared.effectiveAppearance
         let rendered = NSImage(size: source.size, flipped: false) { rect in

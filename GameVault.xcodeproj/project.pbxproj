@@ -82,6 +82,7 @@
 		DEB8423AAB12F95E0EBD3FFF /* IGDBRateLimiter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63759E12490CCC2A36F97C29 /* IGDBRateLimiter.swift */; };
 		E09EAED4C5FF8345C6847B50 /* CoverFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE8B28544E876160D54425D /* CoverFocus.swift */; };
 		E0A35F061E3697B7FAFDC21C /* GameTrackImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64439DD1107F4E4A5C7A46C4 /* GameTrackImporter.swift */; };
+		E423B09369812D2C6F1A89C9 /* AppIconMac.icon in Resources */ = {isa = PBXBuildFile; fileRef = 75F0E1C63AD9252AAEB107DE /* AppIconMac.icon */; };
 		E456694DD5DF79F762A77A5E /* SampleDataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */; };
 		E6DB7DE2DEA4A91C99CACC3D /* ZipArchiveReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */; };
 		E780B7EE5DD65F432C9393C2 /* GameEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19AF4D04D91A0D3D8C33320E /* GameEntry.swift */; };
@@ -168,6 +169,7 @@
 		6D23E189487A149F7D118488 /* AdaptiveCanvasBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveCanvasBrowser.swift; sourceTree = "<group>"; };
 		70007661340CB23B71C5C761 /* PlaySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaySession.swift; sourceTree = "<group>"; };
 		758AC8A6FAF52C204DF4FCA3 /* GameVault-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "GameVault-macOS.entitlements"; sourceTree = "<group>"; };
+		75F0E1C63AD9252AAEB107DE /* AppIconMac.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIconMac.icon; sourceTree = "<group>"; };
 		777F515418E50D2966C07958 /* IGDBModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IGDBModels.swift; sourceTree = "<group>"; };
 		78AF2BD37752B34D9D753E17 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7F1824106871D4BCB1315B68 /* TrailerTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailerTitle.swift; sourceTree = "<group>"; };
@@ -201,7 +203,7 @@
 		F93FDD86DA1F9EA98F85331A /* PlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingView.swift; sourceTree = "<group>"; };
 		FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditGameSheet.swift; sourceTree = "<group>"; };
 		FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveReader.swift; sourceTree = "<group>"; };
-		"TEMP_0845F2EA-8F2F-4BDF-9359-D25483E73A9F" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		"TEMP_B5475D82-0126-4BEA-86E3-CC145E38B81C" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -336,6 +338,7 @@
 		982CF82C662C13D7A5188CB9 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				75F0E1C63AD9252AAEB107DE /* AppIconMac.icon */,
 				5A15C4ED6C26F57C4B82A884 /* Assets.xcassets */,
 				D70DE57DA36651BC213091B8 /* GameVault-iOS.entitlements */,
 				758AC8A6FAF52C204DF4FCA3 /* GameVault-macOS.entitlements */,
@@ -380,10 +383,10 @@
 			path = GameVault;
 			sourceTree = "<group>";
 		};
-		"TEMP_9445FC5B-0397-410D-B3AE-99E492E8C2D9" /* GameVault */ = {
+		"TEMP_A1BED2E7-C5AE-49AA-9BB3-8A104DFCB6B6" /* GameVault */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_0845F2EA-8F2F-4BDF-9359-D25483E73A9F" /* Base.xcconfig */,
+				"TEMP_B5475D82-0126-4BEA-86E3-CC145E38B81C" /* Base.xcconfig */,
 			);
 			path = GameVault;
 			sourceTree = "<group>";
@@ -518,6 +521,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E423B09369812D2C6F1A89C9 /* AppIconMac.icon in Resources */,
 				4F24239225B923E71D7E50A4 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -669,6 +673,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-ArchiveBox AppIcon-ProgressDock";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = AppIconMac;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "GameVault/Resources/GameVault-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "GameVault/Resources/GameVault-iOS.entitlements";
@@ -727,6 +732,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-ArchiveBox AppIcon-ProgressDock";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = AppIconMac;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "GameVault/Resources/GameVault-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "GameVault/Resources/GameVault-iOS.entitlements";
@@ -778,7 +784,7 @@
 		};
 		4FFBFFCD7C7BF614644E7C68 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_0845F2EA-8F2F-4BDF-9359-D25483E73A9F" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_B5475D82-0126-4BEA-86E3-CC145E38B81C" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -928,7 +934,7 @@
 		};
 		FE408AF6F81F6484510AA7F3 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_0845F2EA-8F2F-4BDF-9359-D25483E73A9F" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_B5475D82-0126-4BEA-86E3-CC145E38B81C" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
