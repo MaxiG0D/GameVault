@@ -1,0 +1,158 @@
+#!/bin/bash
+# Builds, notarizes, signs, and publishes a macOS release of GameVault for Sparkle updates.
+#
+#   scripts/release-mac.sh setup      once: creates the EdDSA signing key in the Keychain
+#                                     under account "gamevault" and writes its public half
+#                                     into GameVault/Resources/Info.plist
+#   scripts/release-mac.sh 0.1.0      archives 0.1.0 (without bundled IGDB secrets), exports
+#                                     with Developer ID, notarizes, staples, generates
+#                                     appcast.xml, and publishes a GitHub Release holding
+#                                     GameVault-0.1.0.zip and appcast.xml
+#
+# Environment options:
+#   GAMEVAULT_DRY_RUN=1          build and export only; skip notarization, signing, and publish
+#   GAMEVAULT_SKIP_NOTARIZE=1    skip Apple notarization (local testing only)
+#   GAMEVAULT_DRAFT=1            create the GitHub Release as a draft
+#   GAMEVAULT_NOTES_FILE=<path>  replace generated release notes with a markdown file
+#   NOTARY_PROFILE=<name>        notarytool keychain profile (default: gamevault-notary)
+#
+# Prerequisites:
+#   - Developer ID Application certificate installed in Keychain
+#   - GitHub CLI (`gh`) authenticated
+#   - Notary profile stored once:
+#       xcrun notarytool store-credentials gamevault-notary
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+REPO="MaxiG0D/GameVault"
+TEAM="NZN9M2VV5J"
+SPARKLE_ACCOUNT="gamevault"
+PROFILE="${NOTARY_PROFILE:-gamevault-notary}"
+OUT="build/release"
+INFO_PLIST="GameVault/Resources/Info.plist"
+SPARKLE_BIN="$OUT/SourcePackages/artifacts/sparkle/Sparkle/bin"
+
+resolve_sparkle() {
+  [ -x "$SPARKLE_BIN/generate_keys" ] && return
+  xcodebuild -resolvePackageDependencies \
+    -project GameVault.xcodeproj \
+    -scheme GameVault \
+    -derivedDataPath "$OUT" >/dev/null
+}
+
+if [ "${1:-}" = "setup" ]; then
+  resolve_sparkle
+  "$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" >/dev/null
+  KEY=$("$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -p)
+  /usr/libexec/PlistBuddy -c "Set :SUPublicEDKey $KEY" "$INFO_PLIST"
+  echo "Public key written to $INFO_PLIST (account: $SPARKLE_ACCOUNT)."
+  echo "Commit $INFO_PLIST. The private key stays in your Keychain."
+  exit 0
+fi
+
+VERSION="${1:?usage: release-mac.sh <version> | setup}"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must look like 0.1.0, got '$VERSION'." >&2; exit 2; }
+BUILD=$(git rev-list --count HEAD)
+KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$INFO_PLIST" 2>/dev/null || true)
+[ -n "$KEY" ] || { echo "Run scripts/release-mac.sh setup first." >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit your changes first." >&2; exit 1; }
+
+if [ "${GAMEVAULT_DRY_RUN:-}" != "1" ] && [ "${GAMEVAULT_SKIP_NOTARIZE:-}" != "1" ]; then
+  if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+    echo "Notary profile '$PROFILE' not found in Keychain." >&2
+    echo "Run: xcrun notarytool store-credentials $PROFILE" >&2
+    exit 1
+  fi
+fi
+
+echo "==> Building GameVault $VERSION (build $BUILD) with bundled IGDB secrets cleared"
+rm -rf "$OUT/GameVault.xcarchive" "$OUT/export" "$OUT/updates"
+mkdir -p "$OUT/updates"
+
+xcodebuild archive \
+  -project GameVault.xcodeproj \
+  -scheme GameVault \
+  -destination 'generic/platform=macOS' \
+  -archivePath "$OUT/GameVault.xcarchive" \
+  -derivedDataPath "$OUT" \
+  -allowProvisioningUpdates \
+  MARKETING_VERSION="$VERSION" \
+  CURRENT_PROJECT_VERSION="$BUILD" \
+  IGDB_CLIENT_ID="" \
+  IGDB_CLIENT_SECRET="" | tail -n 10
+
+cat > "$OUT/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>developer-id</string>
+	<key>teamID</key>
+	<string>$TEAM</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+</dict>
+</plist>
+PLIST
+
+echo "==> Exporting Developer ID app"
+xcodebuild -exportArchive \
+  -archivePath "$OUT/GameVault.xcarchive" \
+  -exportPath "$OUT/export" \
+  -exportOptionsPlist "$OUT/ExportOptions.plist" \
+  -allowProvisioningUpdates | tail -n 10
+
+APP="$OUT/export/GameVault.app"
+[ -d "$APP" ] || { echo "Expected exported app at $APP" >&2; exit 1; }
+
+# Guardrail: never ship personal IGDB credentials inside a public release archive.
+BUNDLED_ID=$(/usr/libexec/PlistBuddy -c "Print :IGDBClientID" "$APP/Contents/Info.plist" 2>/dev/null || true)
+BUNDLED_SECRET=$(/usr/libexec/PlistBuddy -c "Print :IGDBClientSecret" "$APP/Contents/Info.plist" 2>/dev/null || true)
+if [ -n "$BUNDLED_ID" ] || [ -n "$BUNDLED_SECRET" ]; then
+  echo "Refusing to publish: IGDB credentials were unexpectedly embedded in $APP/Contents/Info.plist." >&2
+  exit 1
+fi
+
+if [ "${GAMEVAULT_DRY_RUN:-}" = "1" ]; then
+  echo "Release archive ready: $APP"
+  echo "Dry run: nothing was notarized or published."
+  exit 0
+fi
+
+ZIP="$OUT/updates/GameVault-$VERSION.zip"
+ditto -c -k --keepParent "$APP" "$ZIP"
+
+if [ "${GAMEVAULT_SKIP_NOTARIZE:-}" != "1" ]; then
+  echo "==> Notarizing with profile '$PROFILE'"
+  xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait
+  xcrun stapler staple "$APP"
+  rm "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+else
+  echo "==> Skipping notarization (GAMEVAULT_SKIP_NOTARIZE=1)"
+fi
+
+echo "==> Signing update and generating appcast.xml"
+resolve_sparkle
+"$SPARKLE_BIN/generate_appcast" \
+  --account "$SPARKLE_ACCOUNT" \
+  "$OUT/updates" \
+  --download-url-prefix "https://github.com/$REPO/releases/download/v$VERSION/" \
+  --maximum-versions 1 \
+  --maximum-deltas 0
+
+echo "==> Publishing GitHub Release v$VERSION"
+RELEASE_ARGS=(--repo "$REPO" --title "GameVault $VERSION")
+if [ "${GAMEVAULT_DRAFT:-}" = "1" ]; then
+  RELEASE_ARGS+=(--draft)
+fi
+if [ -n "${GAMEVAULT_NOTES_FILE:-}" ]; then
+  RELEASE_ARGS+=(--notes-file "$GAMEVAULT_NOTES_FILE")
+else
+  RELEASE_ARGS+=(--generate-notes)
+fi
+
+gh release create "v$VERSION" "$ZIP" "$OUT/updates/appcast.xml" "${RELEASE_ARGS[@]}"
+echo "GameVault $VERSION released. Installed copies will pick it up via Sparkle."

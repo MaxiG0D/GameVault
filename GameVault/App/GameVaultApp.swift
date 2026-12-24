@@ -43,6 +43,9 @@ struct GameVaultApp: App {
 
     private let container: ModelContainer
     @State private var coordinator = AppCoordinator()
+    #if os(macOS)
+    @StateObject private var updater = Updater(enabled: !GameVaultApp.isRunningUnitTests)
+    #endif
 
     init() {
         if Self.isRunningUnitTests {
@@ -138,12 +141,17 @@ struct GameVaultApp: App {
                 .keyboardShortcut(",", modifiers: .command)
             }
             #endif
+
+            #if os(macOS)
+            UpdateCommands(updater: updater)
+            #endif
         }
 
         #if os(macOS)
         Settings {
             SettingsView()
                 .environment(coordinator)
+                .environmentObject(updater)
                 .gvThemeEnvironment(appearance: coordinator.appAppearance, darkTheme: coordinator.darkTheme)
                 .modelContainer(container)
                 .frame(minWidth: 460, minHeight: 380)

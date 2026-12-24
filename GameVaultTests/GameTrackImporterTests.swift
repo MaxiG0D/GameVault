@@ -244,7 +244,11 @@ struct GameTrackImporterTests {
     }
 
     @Test func realGameTrackExportParsesCleanlyIfPresent() throws {
-        let url = URL(fileURLWithPath: "/Users/maxgariepy/Desktop/GameTrack_Export_2026-12-21_064135.zip")
+        guard let exportPath = ProcessInfo.processInfo.environment["GAMETRACK_EXPORT_PATH"],
+              !exportPath.isEmpty else {
+            return
+        }
+        let url = URL(fileURLWithPath: exportPath)
         guard FileManager.default.fileExists(atPath: url.path) else { return }
 
         let preview = try GameTrackImporter.parsePreview(from: url)

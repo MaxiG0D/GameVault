@@ -7,6 +7,9 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppCoordinator.self) private var coordinator
+    #if os(macOS)
+    @EnvironmentObject private var updater: Updater
+    #endif
     @Query private var allGames: [GameEntry]
 
     @AppStorage(TrailerSettings.showsTitlesKey) private var showsTrailerTitles = true
@@ -307,7 +310,16 @@ struct SettingsView: View {
             }
 
             Section("About") {
-                LabeledContent("Version", value: "0.1.0")
+                LabeledContent("Version", value: appVersionDisplay)
+                #if os(macOS)
+                if updater.isConfigured {
+                    Toggle("Automatically Check for Updates", isOn: $updater.automaticallyChecksForUpdates)
+                    Button("Check for Updates…") {
+                        updater.check()
+                    }
+                    .disabled(!updater.canCheck)
+                }
+                #endif
                 LabeledContent("iCloud Sync") {
                     Text("\(iCloudStatusText) · \(SharedModelContainer.cloudKitEnvironmentLabel)")
                         .font(.caption)
@@ -461,6 +473,15 @@ struct SettingsView: View {
             }
             .padding(.leading, 5)
         }
+    }
+
+    private var appVersionDisplay: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        if let build, !build.isEmpty {
+            return "\(short) (\(build))"
+        }
+        return short
     }
 
     private func todayStamp() -> String {

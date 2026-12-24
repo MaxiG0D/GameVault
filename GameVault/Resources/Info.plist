@@ -23,5 +23,11 @@
 	<string>$(IGDB_CLIENT_SECRET)</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/MaxiG0D/GameVault/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>0H8bSE/SKU1Wus8fV7FlTkvIOSy3W/PXpo747H1VKr4=</string>
 </dict>
 </plist>

@@ -51,12 +51,14 @@
 		8A3D1E566808D9EE16275BCD /* CSVParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47EEB1EAE5D363D44E9C35C /* CSVParser.swift */; };
 		8FF29EC9260A96A3509962DE /* SampleDataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8422C5A4430B6BA5C2E9D37 /* SampleDataSeeder.swift */; };
 		91DAB8A820308C2BAF5BBF74 /* LibraryExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B8BD4367BA218316AE0421 /* LibraryExporter.swift */; };
+		9AB9C155747D53B105BA6718 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 542399B3406CD419D7EDA89C /* Updater.swift */; };
 		9B5742E801A09CF84DA1F79F /* TimeToBeatMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C964CF4361A697FA4F7D5E /* TimeToBeatMode.swift */; };
 		9D3B23AA854A64BC151A1877 /* GameStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEA9EE97787225C34D5BA05 /* GameStatus.swift */; };
 		A2C927903F7F2928C43C6169 /* GameTrackImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9402EE0EC49CE0F43F89781 /* GameTrackImportSheet.swift */; };
 		A37EEB6595BB25638713A398 /* CoverLettering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1502730C30F5ADFB3816D2E5 /* CoverLettering.swift */; };
 		A7AF37C6C005671D9D8FD823 /* IGDBClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D0CE47A6780C5F79697B443 /* IGDBClient.swift */; };
 		A7FD58E18541EB2E8CD291F0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B5850245434254B5F09C66 /* SettingsView.swift */; };
+		AB6293FBC31136DC5955AC9A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = EF0B2601248711E8B721CE78 /* Sparkle */; };
 		AE31380DDCA732A0C52BF69E /* CoverFocusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FE542585F09F9B85FBDA7C4 /* CoverFocusTests.swift */; };
 		B1B4AE45D09C07978952A3A8 /* GameVaultWidgets-iOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B20EC7E5A8A7075B2F894764 /* GameVaultWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981EA4190F18BA617FFC5BED /* GameVaultWidgetsBundle.swift */; };
@@ -161,6 +163,7 @@
 		4F591EFB0450EEABB97871A4 /* GameVaultWidgets-iOS.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "GameVaultWidgets-iOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4FC3CA4E40B34404BB394D82 /* GameTrackImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameTrackImporterTests.swift; sourceTree = "<group>"; };
 		52C3B0224BF547404621AB01 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
+		542399B3406CD419D7EDA89C /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		57B5850245434254B5F09C66 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		5902774E586DF87E89D55014 /* TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineView.swift; sourceTree = "<group>"; };
 		5A15C4ED6C26F57C4B82A884 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -205,8 +208,19 @@
 		F93FDD86DA1F9EA98F85331A /* PlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingView.swift; sourceTree = "<group>"; };
 		FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditGameSheet.swift; sourceTree = "<group>"; };
 		FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveReader.swift; sourceTree = "<group>"; };
-		"TEMP_09ABBBF6-F37A-4EA9-A224-F939818D431A" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		"TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		133C3085FC30E781162B56F7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AB6293FBC31136DC5955AC9A /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		0372D22281A3432CF0782769 /* Services */ = {
@@ -297,6 +311,7 @@
 				F20F625E062F402FF37ED0F2 /* AppCoordinator.swift */,
 				C7BBE8AD12098AE085DBA9F5 /* AppIconChoice.swift */,
 				F55C50E61476C828CEA6D5BF /* GameVaultApp.swift */,
+				542399B3406CD419D7EDA89C /* Updater.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -386,12 +401,12 @@
 			path = GameVault;
 			sourceTree = "<group>";
 		};
-		"TEMP_6EC6E651-82AE-4F09-BF3A-E8039EF5C03E" /* GameVault */ = {
+		"TEMP_6190AA3B-6585-4F77-9A68-90EF26FB6402" /* .gamevault-release-worktree */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_09ABBBF6-F37A-4EA9-A224-F939818D431A" /* Base.xcconfig */,
+				"TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */,
 			);
-			path = GameVault;
+			path = ".gamevault-release-worktree";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -420,6 +435,7 @@
 			buildPhases = (
 				52E25515A81728B0012BC097 /* Sources */,
 				24EE923F061D60C8315C0041 /* Resources */,
+				133C3085FC30E781162B56F7 /* Frameworks */,
 				52A161CD820E04216BB187C1 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -430,6 +446,7 @@
 			);
 			name = GameVault;
 			packageProductDependencies = (
+				EF0B2601248711E8B721CE78 /* Sparkle */,
 			);
 			productName = GameVault;
 			productReference = E325AF4BE0248C7A9F772582 /* GameVault.app */;
@@ -506,6 +523,9 @@
 			);
 			mainGroup = 6C8E1F3DFA91419A26FD6C7F;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BCE3DCB7C087B801151139A0 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 09289A09C39A1922240D4FEC /* Products */;
 			projectDirPath = "";
@@ -629,6 +649,7 @@
 				CE677B0C5C569ADAEBCC9F2F /* TrailerStore.swift in Sources */,
 				7336081C48EB58B8E62F0BBE /* TrailerTitle.swift in Sources */,
 				658F4E74E79ADA2568004335 /* TrailerWebPlayer.swift in Sources */,
+				9AB9C155747D53B105BA6718 /* Updater.swift in Sources */,
 				C64A99C986693DB58C99ECDB /* ZipArchiveReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -788,7 +809,7 @@
 		};
 		4FFBFFCD7C7BF614644E7C68 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_09ABBBF6-F37A-4EA9-A224-F939818D431A" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -938,7 +959,7 @@
 		};
 		FE408AF6F81F6484510AA7F3 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_09ABBBF6-F37A-4EA9-A224-F939818D431A" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1046,6 +1067,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		BCE3DCB7C087B801151139A0 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.7.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EF0B2601248711E8B721CE78 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BCE3DCB7C087B801151139A0 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 2BB6BDB9BAE1BB8966C2E448 /* Project object */;
 }

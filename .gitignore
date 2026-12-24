@@ -1,8 +1,13 @@
 .DS_Store
 DerivedData/
+build/
 xcuserdata/
 *.xcuserstate
 *.moved-aside
 .build/
 Secrets.xcconfig
+*.local.env
+.secrets/
+CLAUDE.md
+File Provider Storage/
 *.xcodeproj/project.xcworkspace/xcuserdata/

@@ -21,7 +21,15 @@ Covers, release dates, trailers, screenshots and time-to-beat come from [IGDB](h
 
 ![Playing and Queue on iPad](docs/images/ipad.jpg)
 
-## Build
+## Install (macOS)
+
+1. Download `GameVault-<version>.zip` from the [latest release](https://github.com/MaxiG0D/GameVault/releases/latest) and unzip it.
+2. Move **GameVault.app** to your Applications folder and open it.
+3. Open **Settings → IGDB Database** and enter your free [Twitch developer app](https://dev.twitch.tv/console/apps) Client ID and Client Secret to fetch covers, dates and metadata.
+
+On macOS, GameVault checks for updates automatically using [Sparkle](https://sparkle-project.org). You can also check manually from **GameVault → Check for Updates…** or in **Settings → About**.
+
+## Build from source
 
 You need Xcode with the iOS 27 and macOS 27 SDKs, and a free [Twitch developer app](https://dev.twitch.tv/console/apps) for IGDB.
 
@@ -38,4 +46,21 @@ Run the tests with:
 xcodebuild test -project GameVault.xcodeproj -scheme GameVault -destination 'platform=macOS'
 ```
 
-SwiftUI, SwiftData, CloudKit and WidgetKit. No third-party packages.
+SwiftUI, SwiftData, CloudKit and WidgetKit. On macOS, [Sparkle](https://sparkle-project.org) handles app updates.
+
+## Releases (maintainers)
+
+1. Once, generate the Sparkle EdDSA signing key and write its public half into `GameVault/Resources/Info.plist`:
+   ```sh
+   scripts/release-mac.sh setup
+   ```
+2. Once, save Apple notarization credentials:
+   ```sh
+   xcrun notarytool store-credentials gamevault-notary
+   ```
+3. Commit your changes, then build, notarize, sign and publish a GitHub Release:
+   ```sh
+   scripts/release-mac.sh 0.1.0
+   ```
+
+The release script explicitly clears `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` and verifies they are empty in the exported app before publishing.

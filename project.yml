@@ -19,6 +19,11 @@ configFiles:
   Debug: Base.xcconfig
   Release: Base.xcconfig
 
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.7.0
+
 targets:
   GameVault:
     type: application
@@ -58,6 +63,9 @@ targets:
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
+      - package: Sparkle
+        product: Sparkle
+        destinationFilters: [macOS]
       - target: GameVaultWidgets-iOS
         embed: true
         destinationFilters: [iOS]
