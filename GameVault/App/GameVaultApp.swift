@@ -13,6 +13,16 @@ extension Notification.Name {
 final class GameVaultAppDelegate: NSObject, NSApplicationDelegate {
     static var pendingOpenURLs: [URL] = []
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // One window, one set of tabs: no system tab bar, and no menu items that bring it back.
+        NSWindow.allowsAutomaticWindowTabbing = false
+        // A tab bar shown before stays saved and would still come back, so forget it.
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("NSWindowTabbingShoudShowTabBarKey") {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !urls.isEmpty else { return }
         Self.pendingOpenURLs.append(contentsOf: urls)
