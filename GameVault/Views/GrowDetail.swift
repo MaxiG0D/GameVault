@@ -66,25 +66,35 @@ final class GrowSources {
 
     private struct Weak {
         weak var view: GrowPlatformView?
+        var isArt = false
     }
 
     @ObservationIgnored private var anchors: [Key: [Weak]] = [:]
     @ObservationIgnored fileprivate weak var canvas: GrowPlatformView?
 
-    fileprivate func register(_ view: GrowPlatformView, id: UUID, part: GrowPart) {
+    fileprivate func register(_ view: GrowPlatformView, id: UUID, part: GrowPart, isArt: Bool) {
         let key = Key(id: id, part: part)
         var list = anchors[key, default: []].filter { $0.view != nil && $0.view !== view }
-        list.append(Weak(view: view))
+        list.append(Weak(view: view, isArt: isArt))
         anchors[key] = list
     }
 
     /// The part's frame in the canvas, or nil when it is scrolled away or gone.
     func frame(id: UUID, part: GrowPart) -> CGRect? {
+        anchor(id: id, part: part)?.rect
+    }
+
+    /// Whether that card has its cover art behind it.
+    func isArt(id: UUID, part: GrowPart) -> Bool {
+        anchor(id: id, part: part)?.isArt == true
+    }
+
+    private func anchor(id: UUID, part: GrowPart) -> (rect: CGRect, isArt: Bool)? {
         guard let canvas, let window = canvas.window else { return nil }
         for anchor in anchors[Key(id: id, part: part)] ?? [] {
             guard let view = anchor.view, view.window === window, !view.bounds.isEmpty else { continue }
             let rect = view.convert(view.bounds, to: canvas)
-            if rect.intersects(canvas.bounds) { return rect }
+            if rect.intersects(canvas.bounds) { return (rect, anchor.isArt) }
         }
         return nil
     }
@@ -121,6 +131,7 @@ private struct GrowSourceModifier: ViewModifier {
     let part: GrowPart
     /// Each game has one view its page zooms out of, with these corners.
     let zoomCorner: CGFloat?
+    let isArt: Bool
 
     @Environment(GrowSources.self) private var sources: GrowSources?
     #if os(iOS)
@@ -133,7 +144,7 @@ private struct GrowSourceModifier: ViewModifier {
         zoomSource(content)
             .background {
                 if let sources {
-                    GrowAnchor { sources.register($0, id: id, part: part) }
+                    GrowAnchor { sources.register($0, id: id, part: part, isArt: isArt) }
                 }
             }
             .opacity(isAway ? 0 : 1)
@@ -174,8 +185,8 @@ struct GrowSlots {
 }
 
 extension View {
-    func gvGrowSource(_ id: UUID, _ part: GrowPart, zoomCorner: CGFloat? = nil) -> some View {
-        modifier(GrowSourceModifier(id: id, part: part, zoomCorner: zoomCorner))
+    func gvGrowSource(_ id: UUID, _ part: GrowPart, zoomCorner: CGFloat? = nil, isArt: Bool = false) -> some View {
+        modifier(GrowSourceModifier(id: id, part: part, zoomCorner: zoomCorner, isArt: isArt))
     }
 
     @ViewBuilder
@@ -225,6 +236,8 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
     let to: CGRect
     /// Whether the surface starts as a card on the page, rather than around a lone cover.
     let hasCard: Bool
+    /// That card shows the cover art too, so the art has to start framed as it is there.
+    let fromArt: Bool
     let backdrop: CGImage?
     var progress: CGFloat
 
@@ -234,14 +247,16 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
     }
 
     func body(content: Content) -> some View {
-        let rect = mix(surface, to, progress)
+        // A card's surface is home before the spring's slow tail, so no wider edge hangs around the card as it lands.
+        let spread = hasCard ? max(0, (progress - 0.1) / 0.9) : progress
+        let rect = mix(surface, to, spread)
         // From a card, the view zooms in step with the flying cover. From a lone cover, that would hang the view off
         // the card, so it grows out of the cover's trailing edge instead. Its text then keeps exactly clear of the
         // cover, and nothing is cut off at the card's edge.
         let bud = CGRect(x: surface.maxX, y: surface.minY, width: 0, height: 0)
         let view = mix(hasCard ? zoom : bud, to, progress)
         let scale = max(view.width / max(to.width, 1), 0.01)
-        let shape = RoundedRectangle(cornerRadius: mix(14, 28, progress), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: mix(fromArt ? 16 : 14, 28, spread), style: .continuous)
 
         content
             .frame(width: to.width, height: to.height)
@@ -250,7 +265,7 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
             .offset(x: view.minX - rect.minX, y: view.minY - rect.minY)
             .opacity(hasCard ? ramp(progress, 0.1, 0.55) : ramp(progress, 0.22, 0.62))
             .frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: .topLeading)
-            .background { GrowBackdrop(image: backdrop) }
+            .background { GrowBackdrop(image: backdrop, cardness: fromArt ? 1 - min(1, spread) : 0) }
             .clipShape(shape)
             // Clipping hides what runs past the card but leaves it tappable.
             .contentShape(shape)
@@ -264,30 +279,59 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
 /// Fills whatever size the card is at that moment. The blur is baked into the image, so it costs nothing to resize.
 private struct GrowBackdrop: View {
     let image: CGImage?
+    /// 1 frames and shades the art like the Now Playing card (`PlayingView`'s hero), 0 like the open game.
+    let cardness: CGFloat
 
     var body: some View {
         Color.gvCardBackground
             .overlay {
                 if let image {
-                    Image(decorative: image, scale: 1)
-                        .resizable()
-                        .scaledToFill()
+                    GeometryReader { proxy in
+                        let frame = frame(of: image, in: proxy.size)
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                            .frame(width: frame.width, height: frame.height)
+                            .offset(x: frame.minX, y: frame.minY)
+                    }
+                    .saturation(mix(1, 1.35, cardness))
                 }
             }
             .overlay {
                 if image != nil {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black.opacity(0.42), location: 0),
-                            .init(color: .black.opacity(0.55), location: 0.34),
-                            .init(color: Color.gvCardBackground, location: 0.72)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    ZStack {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black.opacity(0.42), location: 0),
+                                .init(color: .black.opacity(0.55), location: 0.34),
+                                .init(color: Color.gvCardBackground, location: 0.72)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .opacity(1 - cardness)
+                        if cardness > 0 {
+                            let scrim = Color(red: 0.05, green: 0.05, blue: 0.07)
+                            LinearGradient(colors: [scrim.opacity(0.26), scrim.opacity(0.64)], startPoint: .top, endPoint: .bottom)
+                                .opacity(cardness)
+                        }
+                    }
                 }
             }
             .clipped()
+    }
+
+    private func frame(of image: CGImage, in size: CGSize) -> CGRect {
+        let art = CGSize(width: max(image.width, 1), height: max(image.height, 1))
+        func filled(_ box: CGSize) -> CGSize {
+            let scale = max(box.width / art.width, box.height / art.height)
+            return CGSize(width: art.width * scale, height: art.height * scale)
+        }
+        let full = filled(size)
+        let open = CGRect(x: (size.width - full.width) / 2, y: (size.height - full.height) / 2, width: full.width, height: full.height)
+        // The card's art: 8 points past each side, from its top, raised by 8% of the card's height.
+        let banner = filled(CGSize(width: size.width + 16, height: size.height + 16))
+        let card = CGRect(x: (size.width - banner.width) / 2, y: -8 - size.height * 0.08, width: banner.width, height: banner.height)
+        return mix(open, card, cardness)
     }
 }
 
@@ -418,6 +462,7 @@ struct GrowDetailOverlay: View {
     @State private var hasStarted = false
     @State private var generation = 0
     @State private var backdrop: CGImage?
+    @State private var fromArt = false
     /// Art is on its way or already here. Known from the first frame, so the card never turns dark halfway open.
     @State private var isArtCard = false
     /// A new detail view for every opening, so it always reports where its cover lands.
@@ -557,6 +602,7 @@ struct GrowDetailOverlay: View {
                 zoom: zoomRect,
                 to: cardRect,
                 hasCard: origin[.card] != nil,
+                fromArt: fromArt,
                 backdrop: backdrop,
                 progress: progress
             )
@@ -580,6 +626,7 @@ struct GrowDetailOverlay: View {
         opening += 1
         sources.setAway(nil)
         origin = measure(id)
+        fromArt = sources.isArt(id: id, part: .card)
         coverSlot = nil
         contentHeight = nil
         openingTop = nil
@@ -650,6 +697,7 @@ struct GrowDetailOverlay: View {
         guard shownGame != nil else { return finish() }
 
         origin = measure(id)
+        fromArt = sources.isArt(id: id, part: .card)
         isFlying = true
         sources.setAway(origin[.cover] != nil ? id : nil)
         withAnimation(.easeOut(duration: 0.1)) { showsSessions = false }
