@@ -6,6 +6,58 @@ enum CoverElevation {
     case hero
 }
 
+/// A cover's corners, edge and shadow as drawn, so the cover that flies between a card and its page can leave and
+/// land looking exactly like the one it stands in for.
+struct CoverLook: Equatable {
+    var cornerRadius: CGFloat
+    /// 0 is the plain border, 1 the white edge of a hero cover.
+    var edge: CGFloat = 0
+    var edgeOpacity: CGFloat = 0.30
+    var shadowOpacity: CGFloat = 0
+    var shadowRadius: CGFloat = 0
+    var shadowY: CGFloat = 0
+
+    init(_ elevation: CoverElevation, cornerRadius: CGFloat, isDark: Bool) {
+        self.cornerRadius = cornerRadius
+        edgeOpacity = isDark ? 0.24 : 0.30
+        switch elevation {
+        case .none:
+            break
+        case .subtle:
+            (shadowOpacity, shadowRadius, shadowY) = (isDark ? 0.34 : 0.13, 5, 2.5)
+        case .hero:
+            edge = 1
+            (shadowOpacity, shadowRadius, shadowY) = (isDark ? 0.54 : 0.30, 14, 7)
+        }
+    }
+
+    func mixed(with other: CoverLook, by t: CGFloat) -> CoverLook {
+        func mix(_ part: KeyPath<CoverLook, CGFloat>) -> CGFloat {
+            self[keyPath: part] + (other[keyPath: part] - self[keyPath: part]) * t
+        }
+        var look = self
+        look.cornerRadius = mix(\.cornerRadius)
+        look.edge = mix(\.edge)
+        look.edgeOpacity = mix(\.edgeOpacity)
+        look.shadowOpacity = mix(\.shadowOpacity)
+        look.shadowRadius = mix(\.shadowRadius)
+        look.shadowY = mix(\.shadowY)
+        return look
+    }
+
+    var edgeColor: Color {
+        let hero = Color.white.opacity(edgeOpacity)
+        if edge <= 0 { return .gvBorder }
+        return edge >= 1 ? hero : Color.gvBorder.mix(with: hero, by: edge)
+    }
+}
+
+/// Says how a cover is drawn to whatever wraps it.
+struct CoverLookKey: PreferenceKey {
+    static let defaultValue: CoverLook? = nil
+    static func reduce(value: inout CoverLook?, nextValue: () -> CoverLook?) { value = value ?? nextValue() }
+}
+
 struct CoverPosterView: View {
     let title: String
     let urlString: String?
@@ -13,6 +65,8 @@ struct CoverPosterView: View {
     var cornerRadius: CGFloat = 6
     var badgeText: String? = nil
     var elevation: CoverElevation = .none
+    /// Takes the place of `cornerRadius` and `elevation` while the cover flies.
+    var flyingLook: CoverLook? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -36,6 +90,8 @@ struct CoverPosterView: View {
     }
 
     var body: some View {
+        let look = flyingLook ?? CoverLook(elevation, cornerRadius: cornerRadius, isDark: colorScheme == .dark)
+        let shape = RoundedRectangle(cornerRadius: look.cornerRadius, style: .continuous)
         Color.gvSecondaryBackground
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .frame(width: width)
@@ -83,23 +139,18 @@ struct CoverPosterView: View {
                         .padding(7)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        elevation == .hero ? Color.white.opacity(colorScheme == .dark ? 0.24 : 0.30) : Color.gvBorder,
-                        lineWidth: 0.5
-                    )
-            )
+            .clipShape(shape)
+            .contentShape(shape)
+            .overlay { shape.strokeBorder(look.edgeColor, lineWidth: 0.5) }
             // Shadow a plain shape behind the cover. A shadow on the cover itself is redrawn every frame and drops scrolling below 120 Hz.
             .background {
-                if elevation != .none {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                if look.shadowOpacity > 0 {
+                    shape
                         .fill(Color.gvSecondaryBackground)
-                        .shadow(color: elevationShadowColor, radius: elevationShadowRadius, x: 0, y: elevationShadowY)
+                        .shadow(color: .black.opacity(look.shadowOpacity), radius: look.shadowRadius, x: 0, y: look.shadowY)
                 }
             }
+            .preference(key: CoverLookKey.self, value: look)
             .task(id: urlString) {
                 guard let urlString, !urlString.isEmpty else {
                     loadedImage = nil
@@ -120,30 +171,6 @@ struct CoverPosterView: View {
                     loadedImage = loaded
                 }
             }
-    }
-
-    private var elevationShadowColor: Color {
-        switch elevation {
-        case .none: .clear
-        case .subtle: .black.opacity(colorScheme == .dark ? 0.34 : 0.13)
-        case .hero: .black.opacity(colorScheme == .dark ? 0.54 : 0.30)
-        }
-    }
-
-    private var elevationShadowRadius: CGFloat {
-        switch elevation {
-        case .none: 0
-        case .subtle: 5
-        case .hero: 14
-        }
-    }
-
-    private var elevationShadowY: CGFloat {
-        switch elevation {
-        case .none: 0
-        case .subtle: 2.5
-        case .hero: 7
-        }
     }
 }
 
