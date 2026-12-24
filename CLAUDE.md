@@ -8,3 +8,6 @@
 - The first row under the title bar sits at the same height on every tab (`GVHeaderRow` in PlatformHelpers.swift).
 - One game's cover doesn't tint a whole list unless that game is open.
 - Animations: check every frame, opening and closing, light and dark, at Duo and iPad sizes before installing.
+- Any change to an animation, or to a screen that opens or closes: record it with `scripts/record-motion.sh` and fix every pop it reports before installing. Do it on the closed Duo, open Duo and iPad, with a game's page scrolled so a picture is cut off, and a screenshot that isn't 16:9 (Path of Exile 2). It misses pops that happen while things around them move, so look at the frames too.
+- When Max reports a pop, first make the script or a test catch it, then fix it.
+- Causes so far: two different crops of one picture; a swap at the end of a spring (use a timing curve); `.disabled` on what stays in view; a picture flying out of a tile that is cut off; system bars and buttons that ignore fades.

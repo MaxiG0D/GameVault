@@ -59,7 +59,11 @@ struct DetailMediaTile: View {
     let all: GameMedia
 
     /// Holds the tile's place without redrawing it on every scroll.
-    private final class Place { var frame = CGRect.zero }
+    private final class Place {
+        var frame = CGRect.zero
+        /// What the scroll view shows of it.
+        var visible = CGRect.zero
+    }
 
     @Environment(AppCoordinator.self) private var coordinator
     @State private var place = Place()
@@ -69,7 +73,14 @@ struct DetailMediaTile: View {
             picture
         }
         .buttonStyle(TactileButtonStyle())
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place.frame = $0 }
+        .onGeometryChange(for: [CGRect].self) { proxy in
+            let frame = proxy.frame(in: .global)
+            guard let bounds = proxy.bounds(of: .scrollView) else { return [frame, frame] }
+            return [frame, frame.intersection(bounds.offsetBy(dx: frame.minX, dy: frame.minY))]
+        } action: {
+            place.frame = $0[0]
+            place.visible = $0[1]
+        }
         .opacity(isAway ? 0 : 1)
         .accessibilityLabel(label)
     }
@@ -118,7 +129,8 @@ struct DetailMediaTile: View {
             coordinator.playingTrailers = [trailer] + all.trailers.filter { $0 != trailer }
         case .screenshot(let id):
             coordinator.openScreenshots = OpenScreenshots(
-                ids: all.screenshots.contains(id) ? all.screenshots : [id], start: id, image: image, frame: place.frame
+                ids: all.screenshots.contains(id) ? all.screenshots : [id], start: id, image: image,
+                frame: place.frame, visible: place.visible
             )
         }
     }

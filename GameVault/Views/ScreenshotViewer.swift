@@ -9,6 +9,17 @@ struct OpenScreenshots {
     let image: PlatformImage?
     /// The tile, in global coordinates.
     let frame: CGRect
+    /// The part of it on screen. A page can cut the tile off at its edge.
+    let visible: CGRect
+
+    /// How much of the tile is cut off on each side.
+    var cut: EdgeInsets {
+        guard !visible.isNull, !visible.isEmpty else { return EdgeInsets() }
+        return EdgeInsets(
+            top: max(0, visible.minY - frame.minY), leading: max(0, visible.minX - frame.minX),
+            bottom: max(0, frame.maxY - visible.maxY), trailing: max(0, frame.maxX - visible.maxX)
+        )
+    }
 }
 
 /// Shows the trailer player and the screenshot viewer over everything in its window.
@@ -226,6 +237,8 @@ struct ScreenshotViewer: View {
             .frame(width: rect.width, height: rect.height)
             .clipShape(shape)
             .overlay { shape.strokeBorder(Color.white.opacity(isShown ? 0 : 0.11), lineWidth: 1) }
+            // Only what the page shows leaves the tile, or the rest would appear and vanish in one frame.
+            .clipShape(CutRectangle(cut: isShown ? EdgeInsets() : screenshots.cut))
             .position(x: rect.midX, y: rect.midY)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -392,6 +405,22 @@ struct ScreenshotViewer: View {
                 onClosed()
             }
         }
+    }
+}
+
+private struct CutRectangle: Shape {
+    var cut: EdgeInsets
+
+    var animatableData: EdgeInsets.AnimatableData {
+        get { cut.animatableData }
+        set { cut.animatableData = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(
+            x: rect.minX + cut.leading, y: rect.minY + cut.top,
+            width: max(0, rect.width - cut.leading - cut.trailing), height: max(0, rect.height - cut.top - cut.bottom)
+        ))
     }
 }
 

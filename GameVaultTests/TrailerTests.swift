@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import GameVault
 
@@ -173,5 +174,31 @@ struct DetailMediaTests {
         #expect(noTrailer.small == [.screenshot("b")])
 
         #expect(DetailMedia(trailers: [], screenshots: []).large == nil)
+    }
+}
+
+@MainActor
+@Suite struct ScreenshotFlightTests {
+    /// IGDB crops these sizes, so the picture would jump when the full screen version takes over.
+    @Test func tilesNeverUseACroppedScreenshot() {
+        for url in DetailMedia.urls(for: .screenshot("abc")) {
+            #expect(["/t_720p/", "/t_1080p/", "/t_original/"].contains { url.contains($0) }, "\(url)")
+        }
+    }
+
+    @Test func onlyTheVisiblePartOfATileFlies() {
+        func cut(_ visible: CGRect) -> EdgeInsets {
+            OpenScreenshots(ids: ["a"], start: "a", image: nil, frame: CGRect(x: 50, y: 700, width: 350, height: 160), visible: visible).cut
+        }
+        #expect(cut(CGRect(x: 50, y: 700, width: 350, height: 160)) == EdgeInsets())
+        #expect(cut(CGRect(x: 50, y: 700, width: 350, height: 145)) == EdgeInsets(top: 0, leading: 0, bottom: 15, trailing: 0))
+        #expect(cut(CGRect(x: 60, y: 720, width: 340, height: 140)) == EdgeInsets(top: 20, leading: 10, bottom: 0, trailing: 0))
+        #expect(cut(.null) == EdgeInsets())
+    }
+
+    @Test func fullScreenPictureKeepsItsShape() {
+        let fitted = ScreenshotViewer.fit(CGSize(width: 1920, height: 1040), in: CGSize(width: 900, height: 1300))
+        #expect(abs(fitted.width / fitted.height - 1920.0 / 1040) < 0.001)
+        #expect(fitted.width == 900)
     }
 }
