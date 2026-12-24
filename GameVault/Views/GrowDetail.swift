@@ -67,15 +67,16 @@ final class GrowSources {
     private struct Weak {
         weak var view: GrowPlatformView?
         var isArt = false
+        var look: CoverLook?
     }
 
     @ObservationIgnored private var anchors: [Key: [Weak]] = [:]
     @ObservationIgnored fileprivate weak var canvas: GrowPlatformView?
 
-    fileprivate func register(_ view: GrowPlatformView, id: UUID, part: GrowPart, isArt: Bool) {
+    fileprivate func register(_ view: GrowPlatformView, id: UUID, part: GrowPart, isArt: Bool, look: CoverLook?) {
         let key = Key(id: id, part: part)
         var list = anchors[key, default: []].filter { $0.view != nil && $0.view !== view }
-        list.append(Weak(view: view, isArt: isArt))
+        list.append(Weak(view: view, isArt: isArt, look: look))
         anchors[key] = list
     }
 
@@ -89,12 +90,17 @@ final class GrowSources {
         anchor(id: id, part: part)?.isArt == true
     }
 
-    private func anchor(id: UUID, part: GrowPart) -> (rect: CGRect, isArt: Bool)? {
+    /// How that card draws its cover.
+    func coverLook(id: UUID) -> CoverLook? {
+        anchor(id: id, part: .cover)?.look
+    }
+
+    private func anchor(id: UUID, part: GrowPart) -> (rect: CGRect, isArt: Bool, look: CoverLook?)? {
         guard let canvas, let window = canvas.window else { return nil }
         for anchor in anchors[Key(id: id, part: part)] ?? [] {
             guard let view = anchor.view, view.window === window, !view.bounds.isEmpty else { continue }
             let rect = view.convert(view.bounds, to: canvas)
-            if rect.intersects(canvas.bounds) { return (rect, anchor.isArt) }
+            if rect.intersects(canvas.bounds) { return (rect, anchor.isArt, anchor.look) }
         }
         return nil
     }
@@ -142,9 +148,9 @@ private struct GrowSourceModifier: ViewModifier {
         // Only the cover leaves its card. The rest stays put under the growing surface.
         let isAway = part == .cover && sources?.away(id).isAway == true
         zoomSource(content)
-            .background {
+            .backgroundPreferenceValue(CoverLookKey.self) { look in
                 if let sources {
-                    GrowAnchor { sources.register($0, id: id, part: part, isArt: isArt) }
+                    GrowAnchor { sources.register($0, id: id, part: part, isArt: isArt, look: look) }
                 }
             }
             .opacity(isAway ? 0 : 1)
@@ -276,7 +282,8 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
             .coordinateSpace(.named(GrowSlots.space))
             .scaleEffect(scale, anchor: .topLeading)
             .offset(x: view.minX - rect.minX, y: view.minY - rect.minY)
-            .opacity(hasCard ? ramp(progress, 0.1, 0.55) : ramp(progress, 0.22, 0.62))
+            // Over most of the way. The spring is fastest early, so a shorter fade makes the buttons blink on.
+            .opacity(hasCard ? ramp(progress, 0.1, 0.92) : ramp(progress, 0.22, 0.95))
             .frame(width: max(rect.width, 0), height: max(rect.height, 0), alignment: .topLeading)
             .background { GrowBackdrop(image: backdrop, card: fromArt ? surface.size : nil, cardness: fromArt ? 1 - min(1, spread) : 0) }
             .clipShape(shape)
@@ -392,6 +399,9 @@ private struct GrowCover: View, @MainActor Animatable {
     let badge: String?
     let from: CGRect
     let to: CGRect
+    /// The covers it leaves and lands on. It turns from one into the other, so neither handover shows.
+    let fromLook: CoverLook
+    let toLook: CoverLook
     /// Where the page dissolves behind the iPad's tab bar. Empty where it doesn't.
     let tabBarFade: CGRect
     var progress: CGFloat
@@ -404,18 +414,11 @@ private struct GrowCover: View, @MainActor Animatable {
     var body: some View {
         let progress = landed(progress)
         let rect = mix(from, to, progress)
-        let fromRadius: CGFloat = from.width > 90 ? 10 : 7
-        let radius = max(0, mix(fromRadius, 16, progress))
-        let lift = min(1, max(0, progress))
+        let look = fromLook.mixed(with: toLook, by: progress)
 
-        CoverPosterView(title: title, urlString: urlString, width: max(rect.width, 1), cornerRadius: radius, badgeText: badge)
+        CoverPosterView(title: title, urlString: urlString, width: max(rect.width, 1), badgeText: badge, flyingLook: look)
             .frame(width: max(rect.width, 1), height: max(rect.height, 1))
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color.gvSecondaryBackground)
-                    .shadow(color: .black.opacity(0.45 * lift), radius: 14 * lift, y: 7 * lift)
-            }
-            .modifier(FlyingTabBarFade(area: tabBarFade.offsetBy(dx: 0, dy: -rect.minY), size: rect.size, strength: 1 - lift))
+            .modifier(FlyingTabBarFade(area: tabBarFade.offsetBy(dx: 0, dy: -rect.minY), size: rect.size, strength: 1 - progress))
             .offset(x: rect.minX, y: rect.minY)
             .allowsHitTesting(false)
     }
@@ -465,6 +468,7 @@ struct GrowDetailOverlay: View {
 
     @State private var shownID: UUID?
     @State private var origin: [GrowPart: CGRect] = [:]
+    @State private var coverLook: CoverLook?
     /// Where the cover lands, measured inside the card.
     @State private var coverSlot: CGRect?
     @State private var canvasSize: CGSize = .zero
@@ -474,6 +478,8 @@ struct GrowDetailOverlay: View {
     @State private var progress: CGFloat = 0
     @State private var isFlying = false
     @State private var hasStarted = false
+    /// The card's own cover is hidden. Until then the flying one would double its shadow.
+    @State private var hasLeft = false
     @State private var generation = 0
     @State private var backdrop: CGImage?
     @State private var backdropTask: Task<Void, Never>?
@@ -557,13 +563,15 @@ struct GrowDetailOverlay: View {
 
                 card(for: game)
 
-                if isFlying, let from = origin[.cover], let slot = coverSlot {
+                if isFlying, hasLeft, let from = origin[.cover], let slot = coverSlot {
                     GrowCover(
                         title: game.title,
                         urlString: game.coverURLString,
                         badge: game.releaseCountdownLabel,
                         from: from,
                         to: slot.offsetBy(dx: cardRect.minX, dy: cardRect.minY),
+                        fromLook: coverLook ?? CoverLook(.none, cornerRadius: 7, isDark: colorScheme == .dark),
+                        toLook: CoverLook(.hero, cornerRadius: 16, isDark: isArtCard || colorScheme == .dark),
                         tabBarFade: tabBarFade,
                         progress: progress
                     )
@@ -641,6 +649,7 @@ struct GrowDetailOverlay: View {
         opening += 1
         sources.setAway(nil)
         origin = measure(id)
+        coverLook = sources.coverLook(id: id)
         fromArt = sources.isArt(id: id, part: .card)
         coverSlot = nil
         contentHeight = nil
@@ -650,6 +659,7 @@ struct GrowDetailOverlay: View {
         progress = 0
         isFlying = true
         hasStarted = false
+        hasLeft = false
         showsSessions = false
         backdrop = nil
         backdropTask = nil
@@ -692,8 +702,9 @@ struct GrowDetailOverlay: View {
         Task { @MainActor in
             await backdropTask?.value
             guard current == generation, let id = shownID else { return }
-            // Same frame as the flying cover appearing on top of it.
+            // Same frame as the flying cover takes its place.
             if origin[.cover] != nil { sources.setAway(id) }
+            hasLeft = true
             openingTop = style == .compact ? cardRect.minY : nil
             withAnimation(reduceMotion ? Motion.fade : Self.spring, completionCriteria: .removed) {
                 progress = 1
@@ -714,9 +725,11 @@ struct GrowDetailOverlay: View {
         guard shownGame != nil else { return finish() }
 
         origin = measure(id)
+        coverLook = sources.coverLook(id: id)
         fromArt = sources.isArt(id: id, part: .card)
         isFlying = true
         sources.setAway(origin[.cover] != nil ? id : nil)
+        hasLeft = true
         withAnimation(.easeOut(duration: 0.1)) { showsSessions = false }
         withAnimation(reduceMotion ? Motion.fade : Self.spring, completionCriteria: .removed) {
             progress = 0

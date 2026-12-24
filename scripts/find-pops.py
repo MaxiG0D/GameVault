@@ -8,7 +8,7 @@ Prints the time and place of each pop and exits with 1 if there is any. Needs ff
 import argparse, array, subprocess, sys
 
 COLS, ROWS, CELL = 24, 24, 8      # the picture is compared in 24 x 24 tiles
-SMALLEST, TIMES = 5.0, 4.0        # a pop changes a tile by at least 5 levels of 255, and 4 times more than what is nearby
+SMALLEST, TIMES = 1.5, 4.0        # a pop changes a tile by at least 1.5 levels of 255 (a soft shadow), and 4 times more than what is nearby
 REACH = 3                         # tiles around it that must be still, so the edge of a moving picture doesn't count
 
 p = argparse.ArgumentParser()
