@@ -59,6 +59,7 @@ targets:
         "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": GameVault/Resources/GameVault-iOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": GameVault/Resources/GameVault-macOS.entitlements
         "ENABLE_APP_SANDBOX[sdk=macosx*]": YES
+        "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -121,6 +122,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: GameVaultWidgets/GameVaultWidgets-macOS.entitlements
         ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
 
   GameVaultTests:

@@ -208,7 +208,7 @@
 		F93FDD86DA1F9EA98F85331A /* PlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingView.swift; sourceTree = "<group>"; };
 		FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditGameSheet.swift; sourceTree = "<group>"; };
 		FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveReader.swift; sourceTree = "<group>"; };
-		"TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		"TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -401,10 +401,10 @@
 			path = GameVault;
 			sourceTree = "<group>";
 		};
-		"TEMP_6190AA3B-6585-4F77-9A68-90EF26FB6402" /* .gamevault-release-worktree */ = {
+		"TEMP_40D72A47-4C01-4B26-A039-49BA67AC0BC2" /* .gamevault-release-worktree */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */,
+				"TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */,
 			);
 			path = ".gamevault-release-worktree";
 			sourceTree = "<group>";
@@ -706,6 +706,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GameVault/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = GameVault;
@@ -765,6 +766,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
+				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GameVault/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = GameVault;
@@ -809,7 +811,7 @@
 		};
 		4FFBFFCD7C7BF614644E7C68 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -899,6 +901,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = GameVaultWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -942,6 +945,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = GameVaultWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -959,7 +963,7 @@
 		};
 		FE408AF6F81F6484510AA7F3 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_71273BE6-7821-449A-B19A-096B998C98F8" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

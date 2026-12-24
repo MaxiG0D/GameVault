@@ -150,7 +150,9 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 
 if [ "${GAMEVAULT_SKIP_NOTARIZE:-}" != "1" ]; then
   echo "==> Notarizing $ZIP"
-  xcrun notarytool submit "$ZIP" "${NOTARY_ARGS[@]}" --wait
+  NOTARY_OUT=$(xcrun notarytool submit "$ZIP" "${NOTARY_ARGS[@]}" --wait 2>&1)
+  echo "$NOTARY_OUT"
+  grep -q "status: Accepted" <<<"$NOTARY_OUT" || { echo "Notarization was not accepted." >&2; exit 1; }
   xcrun stapler staple "$APP"
   spctl --assess --type execute --verbose=2 "$APP"
   rm "$ZIP"
