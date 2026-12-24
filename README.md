@@ -1,36 +1,25 @@
-<div align="center">
-
-<img src="docs/images/icon.png" width="112" alt="">
-
 # GameVault
 
 A game tracker for iPhone, iPad and Mac.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
-  <img src="docs/images/hero-light.webp" alt="The Library on a Mac and the Playing screen on an iPhone">
-</picture>
-
-</div>
+![The Library on a Mac and the Playing screen on an iPhone](docs/images/hero.jpg)
 
 ## What it does
 
 - **Now** shows what you're playing, how far in you are, and what's next. Log time with one tap.
 - **Queue** ranks what to play next. Drag to reorder. Unreleased games count down to launch.
 - **Library** holds every game, with search, filters and sorting.
-- **Timeline** looks back at each year: games finished, hours played, top rated.
+- **Timeline** looks back at each year: games finished, hours played, and your ratings.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phones-dark.webp">
-  <img src="docs/images/phones-light.webp" alt="Queue, game details, Add Game and Timeline on iPhone">
-</picture>
+![Queue and Timeline on iPhone](docs/images/phone.jpg)
 
-Covers, release dates, trailers and time-to-beat come from [IGDB](https://www.igdb.com). There are Home Screen and desktop widgets, iCloud sync, import from GameTrack, and JSON and CSV export.
+Every game has its own page with your sessions, trailers and screenshots.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ipad-dark.webp">
-  <img src="docs/images/ipad-light.webp" alt="Playing and Queue on iPad">
-</picture>
+![Game details on an open iPhone Duo](docs/images/details.jpg)
+
+Covers, release dates, trailers, screenshots and time-to-beat come from [IGDB](https://www.igdb.com). There are Home Screen and desktop widgets, iCloud sync, import from GameTrack, and JSON and CSV export.
+
+![Playing and Queue on iPad](docs/images/ipad.jpg)
 
 ## Build
 
