@@ -225,6 +225,18 @@ private func ramp(_ t: CGFloat, _ from: CGFloat, _ to: CGFloat) -> CGFloat {
     return x * x * (3 - 2 * x)
 }
 
+/// Runs a little ahead of `t` near 0, by `lead`, and eases into 0. Cutting `t` off there instead stops things dead.
+private func settled(_ t: CGFloat, lead: CGFloat) -> CGFloat {
+    let x = max(0, t)
+    return (x < 2 * lead ? x * x / (4 * lead) : x - lead) / (1 - lead)
+}
+
+/// The spring is taken away just before it is at rest, and everything on screen would jump that last fraction of a
+/// point after it looks landed. This is at rest, at both ends, before the spring is.
+private func landed(_ progress: CGFloat) -> CGFloat {
+    1 - settled(1 - settled(progress, lead: 0.01), lead: 0.01)
+}
+
 /// The card surface and everything on it, at one point of the way from the tapped card to the full view. Every
 /// opacity comes from the position, so nothing runs on its own clock and closing is opening played backwards.
 private struct GrowCard: ViewModifier, @MainActor Animatable {
@@ -247,8 +259,9 @@ private struct GrowCard: ViewModifier, @MainActor Animatable {
     }
 
     func body(content: Content) -> some View {
-        // A card's surface is home before the spring's slow tail, so no wider edge hangs around the card as it lands.
-        let spread = hasCard ? max(0, (progress - 0.1) / 0.9) : progress
+        let progress = landed(progress)
+        // Home ahead of the rest, so no wider edge hangs around the card during the spring's slow tail.
+        let spread = hasCard ? settled(progress, lead: 0.1) : progress
         let rect = mix(surface, to, spread)
         // From a card, the view zooms in step with the flying cover. From a lone cover, that would hang the view off
         // the card, so it grows out of the cover's trailing edge instead. Its text then keeps exactly clear of the
@@ -389,6 +402,7 @@ private struct GrowCover: View, @MainActor Animatable {
     }
 
     var body: some View {
+        let progress = landed(progress)
         let rect = mix(from, to, progress)
         let fromRadius: CGFloat = from.width > 90 ? 10 : 7
         let radius = max(0, mix(fromRadius, 16, progress))
@@ -462,6 +476,7 @@ struct GrowDetailOverlay: View {
     @State private var hasStarted = false
     @State private var generation = 0
     @State private var backdrop: CGImage?
+    @State private var backdropTask: Task<Void, Never>?
     @State private var fromArt = false
     /// Art is on its way or already here. Known from the first frame, so the card never turns dark halfway open.
     @State private var isArtCard = false
@@ -637,6 +652,7 @@ struct GrowDetailOverlay: View {
         hasStarted = false
         showsSessions = false
         backdrop = nil
+        backdropTask = nil
         isArtCard = false
         shownID = id
         loadBackdrop(id)
@@ -657,14 +673,14 @@ struct GrowDetailOverlay: View {
         #else
         let source = image.cgImage
         #endif
-        // Ready within a frame or two, while the card surface is still all but invisible.
+        // Ready within a frame or two. The flight waits for it, or the card would set off as a plain dark slab.
         guard let source else { return }
         isArtCard = true
         let current = generation
-        Task {
+        backdropTask = Task {
             let result = await GrowBlur.make(source, key: urlString)
             guard current == generation else { return }
-            withAnimation(.easeOut(duration: 0.12)) { backdrop = result }
+            backdrop = result
         }
     }
 
@@ -674,6 +690,7 @@ struct GrowDetailOverlay: View {
         hasStarted = true
         let current = generation
         Task { @MainActor in
+            await backdropTask?.value
             guard current == generation, let id = shownID else { return }
             // Same frame as the flying cover appearing on top of it.
             if origin[.cover] != nil { sources.setAway(id) }
