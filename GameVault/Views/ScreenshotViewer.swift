@@ -70,9 +70,17 @@ struct ScreenshotViewer: View {
     @State private var isShown = false
     /// The picture is on its way, drawn on its own over the hidden pages.
     @State private var isFlying: Bool
+    /// What flies: the sharp picture when it is on hand, or the one from the tile.
+    @State private var flown: PlatformImage?
+    @State private var showsPages = false
     @State private var isClosing = false
     @State private var isZoomed = false
     @State private var isDark = false
+    #if os(iOS)
+    @State private var closeOpacity: CGFloat = 0
+    /// Kept, because the system crossfades to every new one, which dims the button.
+    @State private var closeImage = Self.closeImage(opacity: 0)
+    #endif
     @State private var drag: CGFloat = 0
     /// The stage's corner in the window. Nil until it is really there, so nothing flies from a wrong place.
     @State private var origin: CGPoint?
@@ -80,8 +88,9 @@ struct ScreenshotViewer: View {
     /// The window when the picture left its tile. In another shape, the tile is somewhere else.
     @State private var windowSize: CGSize?
 
-    private static let openCurve = Animation.spring(duration: 0.40, bounce: 0)
-    private static let closeCurve = Animation.spring(duration: 0.34, bounce: 0)
+    // Curves that end exactly on their target. A spring counts as complete a few points short, and the picture would jump there.
+    private static let openCurve = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.46)
+    private static let closeCurve = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.42)
 
     init(screenshots: OpenScreenshots, pageColorScheme: ColorScheme, onClosed: @escaping () -> Void) {
         self.screenshots = screenshots
@@ -89,6 +98,7 @@ struct ScreenshotViewer: View {
         self.onClosed = onClosed
         _selection = State(initialValue: screenshots.start)
         _isFlying = State(initialValue: screenshots.image != nil)
+        _flown = State(initialValue: ScreenshotPage.sharpImage(screenshots.start) ?? screenshots.image)
     }
 
     var body: some View {
@@ -137,13 +147,16 @@ struct ScreenshotViewer: View {
                 .containerBackground(.clear, for: .navigation)
                 .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
                 .toolbar {
-                    // Taken out, not faded: its glass would stay over the page's own buttons to the end.
-                    if isShown {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Close Screenshots", systemImage: "xmark", action: close)
-                                .tint(.white)
+                    // An image and nothing else, or the Duo moves it out of its side bar. Drawn at each opacity,
+                    // because the system ignores a fade here: the button would blink in and out.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: close) {
+                            Image(uiImage: closeImage)
+                                .renderingMode(.original)
                         }
+                        .accessibilityLabel("Close Screenshots")
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
         }
         .preferredColorScheme(isDark ? .dark : pageColorScheme)
@@ -159,10 +172,13 @@ struct ScreenshotViewer: View {
             ZStack(alignment: .topLeading) {
                 pages(proxy.size)
                     .offset(y: drag)
-                    .opacity(isFlying ? 0 : isShown ? 1 : 0)
+                    .opacity(showsPages && isShown ? 1 : 0)
 
-                if isFlying, let origin, let image = screenshots.image {
-                    flyer(image, from: origin, in: proxy.size)
+                if isFlying, let origin, let flown {
+                    flyer(flown, from: origin, in: proxy.size)
+                        .transition(.opacity)
+                        // On its way out it would otherwise drop behind the pages.
+                        .zIndex(1)
                 }
             }
             .background { WindowSpotReader(spot: spot) }
@@ -191,6 +207,8 @@ struct ScreenshotViewer: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $selection)
         .scrollIndicators(.hidden)
+        // The system draws a grey band and a line under a top button that has no glass.
+        .scrollEdgeEffectHidden(true, for: .all)
         .scrollDisabled(isZoomed)
         .frame(width: size.width, height: size.height)
         // A scroll view draws under a side bar, where the next picture would show.
@@ -232,6 +250,34 @@ struct ScreenshotViewer: View {
     }
 
     #if os(iOS)
+    private static func closeImage(opacity: CGFloat) -> UIImage {
+        let size = CGSize(width: 44, height: 44)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor(white: 0.17, alpha: opacity).setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+            let cross = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium))?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+            guard let cross else { return }
+            cross.draw(
+                at: CGPoint(x: (size.width - cross.size.width) / 2, y: (size.height - cross.size.height) / 2),
+                blendMode: .normal, alpha: opacity
+            )
+        }
+    }
+
+    private func fadeClose(to target: CGFloat, duration: Double) async {
+        let start = closeOpacity
+        let began = ContinuousClock.now
+        while closeOpacity != target {
+            // Closing takes over from a fade in that is still running.
+            guard isClosing == (target == 0) else { return }
+            let progress = min(1, (ContinuousClock.now - began) / .seconds(duration))
+            closeOpacity = start + (target - start) * progress
+            closeImage = Self.closeImage(opacity: closeOpacity)
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+    }
+
     /// Pulled down, the picture follows the finger and closes when let go far enough.
     private func pull(_ pull: ImagePull) {
         guard !isClosing else { return }
@@ -296,6 +342,7 @@ struct ScreenshotViewer: View {
         origin = spot.origin
         windowSize = spot.windowSize
         if origin == nil { isFlying = false }
+        if !isFlying || reduceMotion { showsPages = true }
         // The flight starts with a frame that has the picture on its tile.
         try? await Task.sleep(for: .milliseconds(16))
         guard !isClosing else { return }
@@ -304,11 +351,17 @@ struct ScreenshotViewer: View {
         withAnimation(reduceMotion ? Motion.fade : Self.openCurve, completionCriteria: .logicallyComplete) {
             isShown = true
         } completion: {
-            if !isClosing { isFlying = false }
+            guard !isClosing else { return }
+            // The flown picture fades off the sharp one under it.
+            showsPages = true
+            withAnimation(.easeOut(duration: 0.2)) { isFlying = false }
         }
         Task {
             try? await Task.sleep(for: .milliseconds(110))
             if !isClosing { isDark = true }
+            #if os(iOS)
+            await fadeClose(to: 1, duration: 0.2)
+            #endif
         }
     }
 
@@ -316,11 +369,16 @@ struct ScreenshotViewer: View {
         guard !isClosing else { return }
         isClosing = true
         isDark = false
+        #if os(iOS)
+        Task { await fadeClose(to: 0, duration: 0.12) }
+        #endif
         // Only the tapped one has a tile to go back to; the others fade.
         let fliesBack = selection == screenshots.start && windowSize == spot.windowSize && spot.origin != nil && screenshots.image != nil && !isZoomed && !reduceMotion
         if fliesBack {
             origin = spot.origin ?? origin
+            flown = ScreenshotPage.sharpImage(screenshots.start) ?? flown
             isFlying = true
+            showsPages = false
         } else {
             coordinator.flyingScreenshot = nil
         }
@@ -394,17 +452,31 @@ private struct ScreenshotPage: View {
 
     @State private var loaded: PlatformImage?
 
-    private var url: String { "https://images.igdb.com/igdb/image/upload/t_1080p/\(id).jpg" }
+    private static func url(_ id: String) -> String { "https://images.igdb.com/igdb/image/upload/t_1080p/\(id).jpg" }
+
+    static func sharpImage(_ id: String) -> PlatformImage? {
+        CoverImageCache.shared.memoryCachedImage(for: url(id))
+    }
 
     var body: some View {
+        let sharp = loaded ?? Self.sharpImage(id)
         ZStack {
-            if let image = loaded ?? CoverImageCache.shared.memoryCachedImage(for: url) ?? placeholder {
+            if let image = sharp ?? placeholder {
                 #if os(iOS)
                 ZoomableImage(image: image, isZoomed: $isZoomed, onPull: onPull)
                 #else
-                Image(platformImage: image)
-                    .resizable()
-                    .scaledToFit()
+                // The sharp one fades in over the first one, which stays.
+                if let placeholder {
+                    Image(platformImage: placeholder)
+                        .resizable()
+                        .scaledToFit()
+                }
+                if let sharp {
+                    Image(platformImage: sharp)
+                        .resizable()
+                        .scaledToFit()
+                        .transition(.opacity)
+                }
                 #endif
             } else {
                 ProgressView()
@@ -416,9 +488,9 @@ private struct ScreenshotPage: View {
         .accessibilityLabel("Screenshot")
         .accessibilityAddTraits(.isImage)
         .task(id: id) {
-            let image = await CoverImageCache.shared.loadImage(from: url)
+            let image = await CoverImageCache.shared.loadImage(from: Self.url(id))
             guard !Task.isCancelled, let image else { return }
-            loaded = image
+            withAnimation(Motion.fade) { loaded = image }
         }
     }
 }
@@ -473,7 +545,13 @@ private struct ZoomableImage: UIViewRepresentable {
 
         func show(_ image: UIImage) {
             guard picture.image !== image else { return }
-            picture.image = image
+            if picture.image != nil, window != nil {
+                UIView.transition(with: picture, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                    self.picture.image = image
+                }
+            } else {
+                picture.image = image
+            }
             laidOut = .zero
             setNeedsLayout()
         }

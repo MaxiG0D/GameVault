@@ -356,7 +356,9 @@ struct AddGameSheet: View {
                 flowView
                     .overlay(alignment: .top) { macCorners }
                     // Also turns off this screen's Escape and Return while Details is up.
-                    .disabled(!path.isEmpty || coordinator.isShowingMedia)
+                    .disabled(!path.isEmpty)
+                    // Not disabled for a trailer or screenshot: the buttons would turn grey in view and snap back.
+                    .allowsHitTesting(!coordinator.isShowingMedia)
                     .accessibilityHidden(!path.isEmpty)
 
                 if !path.isEmpty {
@@ -379,7 +381,7 @@ struct AddGameSheet: View {
                 systemImage: isOpen ? "chevron.backward" : "xmark",
                 action: goBack
             )
-            .keyboardShortcut(.cancelAction)
+            .keyboardShortcut(coordinator.isShowingMedia ? nil : .cancelAction)
             Spacer()
             AddCornerButton(title: chosenID == nil ? "Add Manually" : "Edit Details", systemImage: "pencil") {
                 if chosenID == nil { openManualForm() } else { path = [.details] }
@@ -398,7 +400,7 @@ struct AddGameSheet: View {
                         .font(.headline)
                     HStack {
                         AddCornerButton(title: backTitle, systemImage: backIcon, action: goBack)
-                            .keyboardShortcut(.cancelAction)
+                            .keyboardShortcut(coordinator.isShowingMedia ? nil : .cancelAction)
                         Spacer()
                     }
                 }
@@ -948,7 +950,7 @@ struct AddGameSheet: View {
             .transition(.opacity)
         }
         .buttonStyle(AddPrimaryButtonStyle())
-        .keyboardShortcut(.defaultAction)
+        .keyboardShortcut(coordinator.isShowingMedia ? nil : .defaultAction)
         .disabled(!canSave)
     }
 

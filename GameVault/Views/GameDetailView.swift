@@ -670,9 +670,8 @@ struct GameDetailView: View {
             }
             .buttonStyle(.plain)
             .background(.black.opacity(0.32), in: Circle())
-            .keyboardShortcut(.cancelAction)
+            .keyboardShortcut(coordinator.isShowingMedia ? nil : .cancelAction)
             // Escape closes the trailer or screenshot first.
-            .disabled(coordinator.isShowingMedia)
             .accessibilityLabel("Close Details")
         }
         .font(.system(size: 14, weight: .semibold))

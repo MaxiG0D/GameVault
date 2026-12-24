@@ -35,12 +35,13 @@ struct DetailMedia {
         if let first = large, !isKept(first) { large = small.isEmpty ? nil : small.removeFirst() }
     }
 
-    static func urls(for item: Item, isLarge: Bool) -> [String] {
+    static func urls(for item: Item) -> [String] {
         switch item {
         case .trailer(let trailer):
             trailer.thumbnailURLStrings
         case .screenshot(let id):
-            ["https://images.igdb.com/igdb/image/upload/t_\(isLarge ? "720p" : "screenshot_big")/\(id).jpg"]
+            // Never "screenshot_big": it cuts the edges off, so the picture would jump to its full screen version.
+            ["https://images.igdb.com/igdb/image/upload/t_720p/\(id).jpg"]
         }
     }
 }
@@ -132,7 +133,7 @@ extension DetailMedia {
             let found = TrailerStore.shared.media(for: id)
             let media = DetailMedia(trailers: found.trailers, screenshots: found.screenshots)
             for item in media.items {
-                for url in urls(for: item, isLarge: item == media.large) {
+                for url in urls(for: item) {
                     if Task.isCancelled { return }
                     if await CoverImageCache.shared.download(url) { break }
                 }
@@ -144,7 +145,7 @@ extension DetailMedia {
     var cachedImages: [Item: PlatformImage] {
         var images: [Item: PlatformImage] = [:]
         for item in items {
-            images[item] = Self.urls(for: item, isLarge: item == large)
+            images[item] = Self.urls(for: item)
                 .lazy.compactMap { CoverImageCache.shared.cachedImage(for: $0) }.first
         }
         return images.count == items.count ? images : [:]
@@ -152,11 +153,10 @@ extension DetailMedia {
 
     /// All the pictures together, so they arrive as one.
     func loadImages() async -> [Item: PlatformImage] {
-        let places = (large.map { [($0, true)] } ?? []) + small.map { ($0, false) }
-        return await withTaskGroup(of: (Item, PlatformImage?).self) { group in
-            for (item, isLarge) in places {
+        await withTaskGroup(of: (Item, PlatformImage?).self) { group in
+            for item in items {
                 group.addTask {
-                    for url in Self.urls(for: item, isLarge: isLarge) {
+                    for url in Self.urls(for: item) {
                         if let image = await CoverImageCache.shared.loadImage(from: url) { return (item, image) }
                     }
                     return (item, nil)
