@@ -163,12 +163,21 @@ fi
 
 echo "==> Signing update and generating appcast.xml"
 resolve_sparkle
+# Export the Keychain key into a temporary 0700 directory when generate_appcast cannot
+# read the item directly (for example in non-interactive shells).
+TMPDIR_KEY=$(mktemp -d)
+chmod 700 "$TMPDIR_KEY"
+trap 'rm -rf "$TMPDIR_KEY"' EXIT
+TMPKEY="$TMPDIR_KEY/ed25519"
+"$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -x "$TMPKEY" >/dev/null
 "$SPARKLE_BIN/generate_appcast" \
-  --account "$SPARKLE_ACCOUNT" \
+  --ed-key-file "$TMPKEY" \
   "$OUT/updates" \
   --download-url-prefix "https://github.com/$REPO/releases/download/v$VERSION/" \
   --maximum-versions 1 \
   --maximum-deltas 0
+rm -rf "$TMPDIR_KEY"
+trap - EXIT
 
 echo "==> Publishing GitHub Release v$VERSION"
 RELEASE_ARGS=(--repo "$REPO" --title "GameVault $VERSION")
