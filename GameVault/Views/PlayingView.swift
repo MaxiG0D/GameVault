@@ -532,7 +532,7 @@ private struct HeroGameSection: View {
                 y: usesArtCard ? (isExpandedLayout ? 4 : 3) : 2
             )
             .animation(Motion.resolve(Motion.fade, reduceMotion: reduceMotion), value: isSelected)
-            .gvGrowSource(game.id, .card, zoomCorner: cornerRadius)
+            .gvGrowSource(game.id, .card, zoomCorner: cornerRadius, isArt: isExpandedLayout && usesArtCard)
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelect)
             .task(id: game.coverURLString) {
