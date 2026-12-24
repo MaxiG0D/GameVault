@@ -208,7 +208,7 @@
 		F93FDD86DA1F9EA98F85331A /* PlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayingView.swift; sourceTree = "<group>"; };
 		FADE64481DBDAB7F6BC138C2 /* EditGameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditGameSheet.swift; sourceTree = "<group>"; };
 		FD895F15ABE41C47D6E3AB80 /* ZipArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveReader.swift; sourceTree = "<group>"; };
-		"TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		"TEMP_16185055-A1F9-4131-850B-43FC1CB0F539" /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -401,10 +401,10 @@
 			path = GameVault;
 			sourceTree = "<group>";
 		};
-		"TEMP_40D72A47-4C01-4B26-A039-49BA67AC0BC2" /* .gamevault-release-worktree */ = {
+		"TEMP_6F516C3F-09F1-499E-8BA8-776079124B56" /* .gamevault-release-worktree */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */,
+				"TEMP_16185055-A1F9-4131-850B-43FC1CB0F539" /* Base.xcconfig */,
 			);
 			path = ".gamevault-release-worktree";
 			sourceTree = "<group>";
@@ -720,6 +720,9 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) @executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) @executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault;
 				PRODUCT_NAME = GameVault;
@@ -780,6 +783,9 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) @executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) @executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.maxgariepy.GameVault;
 				PRODUCT_NAME = GameVault;
@@ -811,7 +817,7 @@
 		};
 		4FFBFFCD7C7BF614644E7C68 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_16185055-A1F9-4131-850B-43FC1CB0F539" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -963,7 +969,7 @@
 		};
 		FE408AF6F81F6484510AA7F3 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_16FDBC09-5EFA-4107-93A6-F7E9EF0A6F4C" /* Base.xcconfig */;
+			baseConfigurationReference = "TEMP_16185055-A1F9-4131-850B-43FC1CB0F539" /* Base.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

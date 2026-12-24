@@ -128,6 +128,12 @@ APP="$OUT/export/GameVault.app"
 [ -d "$APP" ] || { echo "Expected exported app at $APP" >&2; exit 1; }
 [ -d "$APP/Contents/Frameworks/Sparkle.framework" ] || { echo "Sparkle.framework missing from $APP" >&2; exit 1; }
 
+# Guardrail: macOS apps embed frameworks at Contents/Frameworks, one level above Contents/MacOS.
+if ! otool -l "$APP/Contents/MacOS/GameVault" | grep -q "path @executable_path/../Frameworks "; then
+  echo "Refusing to publish: $APP is missing LC_RPATH @executable_path/../Frameworks." >&2
+  exit 1
+fi
+
 # Guardrail: never ship personal IGDB credentials inside a public release archive.
 BUNDLED_ID=$(/usr/libexec/PlistBuddy -c "Print :IGDBClientID" "$APP/Contents/Info.plist" 2>/dev/null || true)
 BUNDLED_SECRET=$(/usr/libexec/PlistBuddy -c "Print :IGDBClientSecret" "$APP/Contents/Info.plist" 2>/dev/null || true)
