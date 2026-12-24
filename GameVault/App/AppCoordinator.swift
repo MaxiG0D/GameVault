@@ -46,6 +46,11 @@ final class AppCoordinator {
     var editingGameID: UUID?
     /// The trailers on screen, best first. Empty when the player is closed.
     var playingTrailers: [GameTrailer] = []
+    /// The screenshot viewer, when it is open.
+    var openScreenshots: OpenScreenshots?
+    /// The screenshot that has left its tile for the viewer.
+    var flyingScreenshot: String?
+    var isShowingMedia: Bool { !playingTrailers.isEmpty || openScreenshots != nil }
     var defaultAddStatus: GameStatus = .queued
     var pendingImportPreview: GameTrackImportPreview?
     var showingGameTrackFileImporter = false

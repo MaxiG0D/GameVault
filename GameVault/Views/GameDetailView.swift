@@ -652,7 +652,7 @@ struct GameDetailView: View {
 
     private func mediaTile(_ item: DetailMedia.Item, isLarge: Bool) -> some View {
         let cached = DetailMedia(game: game).cachedImages
-        return DetailMediaTile(item: item, isLarge: isLarge, image: mediaImages[item] ?? cached[item], trailers: game.trailers)
+        return DetailMediaTile(item: item, isLarge: isLarge, image: mediaImages[item] ?? cached[item], all: TrailerStore.shared.media(for: game.igdbId))
     }
 
     private func floatingButtons(onClose: @escaping () -> Void) -> some View {
@@ -671,8 +671,8 @@ struct GameDetailView: View {
             .buttonStyle(.plain)
             .background(.black.opacity(0.32), in: Circle())
             .keyboardShortcut(.cancelAction)
-            // Escape closes the trailer first.
-            .disabled(!coordinator.playingTrailers.isEmpty)
+            // Escape closes the trailer or screenshot first.
+            .disabled(coordinator.isShowingMedia)
             .accessibilityLabel("Close Details")
         }
         .font(.system(size: 14, weight: .semibold))
