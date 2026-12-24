@@ -177,4 +177,18 @@ struct GameEntryTests {
         #expect(games.queuedByPriority().map(\.title) == ["C", "Soon", "A", "B"])
         #expect(games.map(\.queueOrder) == [2, 1, 3, 0])
     }
+
+    @Test func sessionsOfOneDayMakeOneEntry() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Toronto")!
+        func session(_ day: Int, _ hour: Int, _ seconds: Int, _ note: String = "") -> PlaySession {
+            let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+            return PlaySession(date: date, durationSeconds: seconds, note: note)
+        }
+        let days = [session(22, 23, 3600, "Boss"), session(22, 0, 1800, " "), session(21, 23, 900, "Intro")]
+            .groupedByDay(calendar: calendar)
+        #expect(days.map(\.sessions.count) == [2, 1])
+        #expect(days.map(\.durationSeconds) == [5400, 900])
+        #expect(days.map(\.notes) == ["Boss", "Intro"])
+    }
 }
