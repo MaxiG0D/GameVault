@@ -14,13 +14,13 @@
 #   GAMEVAULT_SKIP_NOTARIZE=1    skip Apple notarization (local testing only)
 #   GAMEVAULT_DRAFT=1            create the GitHub Release as a draft
 #   GAMEVAULT_NOTES_FILE=<path>  replace generated release notes with a markdown file
-#   NOTARY_PROFILE=<name>        notarytool keychain profile (default: gamevault-notary)
+#   NOTARY_PROFILE=<name>        use a notarytool keychain profile instead of ~/.appstoreconnect/env
 #
 # Prerequisites:
 #   - Developer ID Application certificate installed in Keychain
 #   - GitHub CLI (`gh`) authenticated
-#   - Notary profile stored once:
-#       xcrun notarytool store-credentials gamevault-notary
+#   - Either ~/.appstoreconnect/env (ASC_KEY_ID, ASC_ISSUER_ID, AuthKey_<id>.p8) or a
+#     notarytool keychain profile passed via NOTARY_PROFILE
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -28,7 +28,6 @@ cd "$(dirname "$0")/.."
 REPO="MaxiG0D/GameVault"
 TEAM="NZN9M2VV5J"
 SPARKLE_ACCOUNT="gamevault"
-PROFILE="${NOTARY_PROFILE:-gamevault-notary}"
 OUT="build/release"
 INFO_PLIST="GameVault/Resources/Info.plist"
 SPARKLE_BIN="$OUT/SourcePackages/artifacts/sparkle/Sparkle/bin"
@@ -58,12 +57,25 @@ KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$INFO_PLIST" 2>/dev/nul
 [ -n "$KEY" ] || { echo "Run scripts/release-mac.sh setup first." >&2; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit your changes first." >&2; exit 1; }
 
-if [ "${GAMEVAULT_DRY_RUN:-}" != "1" ] && [ "${GAMEVAULT_SKIP_NOTARIZE:-}" != "1" ]; then
-  if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
-    echo "Notary profile '$PROFILE' not found in Keychain." >&2
-    echo "Run: xcrun notarytool store-credentials $PROFILE" >&2
-    exit 1
-  fi
+XCODE_AUTH_ARGS=(-allowProvisioningUpdates)
+NOTARY_ARGS=()
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  NOTARY_ARGS=(--keychain-profile "$NOTARY_PROFILE")
+elif [ -f "$HOME/.appstoreconnect/env" ]; then
+  set -a
+  source "$HOME/.appstoreconnect/env"
+  set +a
+  ASC_KEY_PATH="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8}"
+  [ -f "$ASC_KEY_PATH" ] || { echo "Missing ASC API key at $ASC_KEY_PATH" >&2; exit 1; }
+  XCODE_AUTH_ARGS+=(
+    -authenticationKeyPath "$ASC_KEY_PATH"
+    -authenticationKeyID "$ASC_KEY_ID"
+    -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+  )
+  NOTARY_ARGS=(--key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+elif [ "${GAMEVAULT_DRY_RUN:-}" != "1" ] && [ "${GAMEVAULT_SKIP_NOTARIZE:-}" != "1" ]; then
+  echo "Configure ~/.appstoreconnect/env (ASC_KEY_ID, ASC_ISSUER_ID, AuthKey_<id>.p8) or set NOTARY_PROFILE." >&2
+  exit 1
 fi
 
 echo "==> Building GameVault $VERSION (build $BUILD) with bundled IGDB secrets cleared"
@@ -76,7 +88,7 @@ xcodebuild archive \
   -destination 'generic/platform=macOS' \
   -archivePath "$OUT/GameVault.xcarchive" \
   -derivedDataPath "$OUT" \
-  -allowProvisioningUpdates \
+  "${XCODE_AUTH_ARGS[@]}" \
   MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION="$BUILD" \
   IGDB_CLIENT_ID="" \
@@ -102,10 +114,11 @@ xcodebuild -exportArchive \
   -archivePath "$OUT/GameVault.xcarchive" \
   -exportPath "$OUT/export" \
   -exportOptionsPlist "$OUT/ExportOptions.plist" \
-  -allowProvisioningUpdates | tail -n 10
+  "${XCODE_AUTH_ARGS[@]}" | tail -n 10
 
 APP="$OUT/export/GameVault.app"
 [ -d "$APP" ] || { echo "Expected exported app at $APP" >&2; exit 1; }
+[ -d "$APP/Contents/Frameworks/Sparkle.framework" ] || { echo "Sparkle.framework missing from $APP" >&2; exit 1; }
 
 # Guardrail: never ship personal IGDB credentials inside a public release archive.
 BUNDLED_ID=$(/usr/libexec/PlistBuddy -c "Print :IGDBClientID" "$APP/Contents/Info.plist" 2>/dev/null || true)
@@ -114,6 +127,9 @@ if [ -n "$BUNDLED_ID" ] || [ -n "$BUNDLED_SECRET" ]; then
   echo "Refusing to publish: IGDB credentials were unexpectedly embedded in $APP/Contents/Info.plist." >&2
   exit 1
 fi
+
+echo "==> Verifying code signature"
+codesign --verify --deep --strict --verbose=2 "$APP"
 
 if [ "${GAMEVAULT_DRY_RUN:-}" = "1" ]; then
   echo "Release archive ready: $APP"
@@ -125,9 +141,10 @@ ZIP="$OUT/updates/GameVault-$VERSION.zip"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
 if [ "${GAMEVAULT_SKIP_NOTARIZE:-}" != "1" ]; then
-  echo "==> Notarizing with profile '$PROFILE'"
-  xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait
+  echo "==> Notarizing $ZIP"
+  xcrun notarytool submit "$ZIP" "${NOTARY_ARGS[@]}" --wait
   xcrun stapler staple "$APP"
+  spctl --assess --type execute --verbose=2 "$APP"
   rm "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
 else

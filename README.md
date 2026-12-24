@@ -54,10 +54,7 @@ SwiftUI, SwiftData, CloudKit and WidgetKit. On macOS, [Sparkle](https://sparkle-
    ```sh
    scripts/release-mac.sh setup
    ```
-2. Once, save Apple notarization credentials:
-   ```sh
-   xcrun notarytool store-credentials gamevault-notary
-   ```
+2. Once, configure Apple signing/notarization credentials in `~/.appstoreconnect/env` (`ASC_KEY_ID`, `ASC_ISSUER_ID`, and `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`), or pass `NOTARY_PROFILE=<name>` for a `notarytool` keychain profile.
 3. Commit your changes, then build, notarize, sign and publish a GitHub Release:
    ```sh
    scripts/release-mac.sh 0.1.0
