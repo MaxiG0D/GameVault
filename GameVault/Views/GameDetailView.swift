@@ -18,6 +18,7 @@ struct GameDetailView: View {
     @State private var isSummaryExpanded = false
     @State private var isReviewUnlocked = false
     @State private var showAllSessions = false
+    @State private var expandedDays: Set<Date> = []
     @State private var showingDeleteConfirm = false
     @State private var showingCustomTTB = false
     @State private var customTTBHoursText = ""
@@ -212,6 +213,7 @@ struct GameDetailView: View {
                     isReviewFocused = false
                     isReviewUnlocked = false
                     showAllSessions = false
+                    expandedDays = []
                     refreshTask?.cancel()
                     refreshTask = nil
                     isRefreshingIGDB = false
@@ -635,13 +637,15 @@ struct GameDetailView: View {
             }
             .padding(.top, 26)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Opening a day under the cover would otherwise redraw this column a fraction of a pixel off.
+            .geometryGroup()
         }
     }
 
     /// A compact card puts a few of them under About. A long list, or a rating and review above, would push them
     /// out of sight there, so then they stay under the cover.
     private var sessionsSitBesideCover: Bool {
-        grow?.style == .compact && !showsRatingAndReview && game.sortedSessions.count <= 4
+        grow?.style == .compact && !showsRatingAndReview && game.sortedSessions.groupedByDay().count <= 4
     }
 
     private var waitingSessions: some View {
@@ -778,6 +782,8 @@ struct GameDetailView: View {
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .contentTransition(.numericText())
+                .frame(maxWidth: .infinity)
+                .geometryGroup()
             HStack(spacing: 3) {
                 Text(label)
                 if showsPickerChevron {
@@ -1008,7 +1014,8 @@ struct GameDetailView: View {
 
     private var sessionsSection: some View {
         let allSessions = game.sortedSessions
-        let visibleSessions = showAllSessions ? allSessions : Array(allSessions.prefix(8))
+        let allDays = allSessions.groupedByDay()
+        let visibleDays = showAllSessions ? allDays : Array(allDays.prefix(8))
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -1030,46 +1037,16 @@ struct GameDetailView: View {
                     .padding(.vertical, 4)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(visibleSessions) { session in
-                        let note = session.note.trimmingCharacters(in: .whitespacesAndNewlines)
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(DurationFormatter.shortDay(from: session.date))
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.primary.opacity(0.88))
-                                .monospacedDigit()
-                                .fixedSize()
-                            if !note.isEmpty {
-                                Text("· \(note)")
-                                    .font(.caption)
-                                    .foregroundStyle(secondaryReadabilityColor)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 8)
-                            Text(DurationFormatter.sessionDuration(seconds: session.durationSeconds))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .monospacedDigit()
-                        }
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                        .contextMenu {
-                            Button("Delete Session", systemImage: "trash", role: .destructive) {
-                                withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
-                                    modelContext.delete(session)
-                                    game.updatedAt = .now
-                                    try? modelContext.save()
-                                }
-                                SharedModelContainer.reloadWidgets()
-                            }
-                        }
+                    ForEach(visibleDays) { day in
+                        sessionDayRows(day)
 
-                        if session.id != visibleSessions.last?.id {
+                        if day.id != visibleDays.last?.id {
                             GVHairline()
                         }
                     }
                 }
 
-                if allSessions.count > 8 {
+                if allDays.count > 8 {
                     Button(showAllSessions ? "Show Fewer" : "Show All \(allSessions.count) Sessions") {
                         withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
                             showAllSessions.toggle()
@@ -1081,6 +1058,83 @@ struct GameDetailView: View {
                     .padding(.top, 2)
                 }
             }
+        }
+    }
+
+    /// One row for a day. A day with several sessions opens to list them.
+    @ViewBuilder
+    private func sessionDayRows(_ day: SessionDay) -> some View {
+        let date = DurationFormatter.shortDay(from: day.id)
+        if day.sessions.count == 1, let session = day.sessions.first {
+            sessionRow(date, note: session.trimmedNote, seconds: session.durationSeconds)
+                .contextMenu { deleteSessionButton(session) }
+        } else {
+            let isExpanded = expandedDays.contains(day.id)
+            VStack(spacing: 0) {
+                Button {
+                    withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                        expandedDays.formSymmetricDifference([day.id])
+                    }
+                } label: {
+                    sessionRow(date, note: isExpanded ? "" : day.notes, seconds: day.durationSeconds, isExpanded: isExpanded)
+                }
+                // Fades in and out under the finger; the plain style snaps.
+                .buttonStyle(TactileButtonStyle(pressedScale: 1))
+                .accessibilityValue("\(day.sessions.count) sessions, \(isExpanded ? "expanded" : "collapsed")")
+
+                if isExpanded {
+                    VStack(spacing: 0) {
+                        ForEach(day.sessions) { session in
+                            sessionRow(session.date.formatted(date: .omitted, time: .shortened), note: session.trimmedNote, seconds: session.durationSeconds, isPart: true)
+                                .contextMenu { deleteSessionButton(session) }
+                        }
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .clipped()
+        }
+    }
+
+    /// `isExpanded` is for a day that opens; `isPart` for one session inside it.
+    private func sessionRow(_ label: String, note: String, seconds: Int, isExpanded: Bool? = nil, isPart: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(label)
+                .font(.caption.weight(isPart ? .regular : .medium))
+                .foregroundStyle(isPart ? AnyShapeStyle(secondaryReadabilityColor) : AnyShapeStyle(.primary.opacity(0.88)))
+                .monospacedDigit()
+                .fixedSize()
+            if let isExpanded {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(secondaryReadabilityColor)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+            }
+            if !note.isEmpty {
+                Text("· \(note)")
+                    .font(.caption)
+                    .foregroundStyle(secondaryReadabilityColor)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Text(DurationFormatter.sessionDuration(seconds: seconds))
+                .font(.caption.weight(isPart ? .regular : .semibold))
+                .foregroundStyle(isPart ? AnyShapeStyle(secondaryReadabilityColor) : AnyShapeStyle(.primary))
+                .monospacedDigit()
+        }
+        .padding(.leading, isPart ? 12 : 0)
+        .padding(.vertical, isPart ? 4 : 6)
+        .contentShape(Rectangle())
+    }
+
+    private func deleteSessionButton(_ session: PlaySession) -> some View {
+        Button("Delete Session", systemImage: "trash", role: .destructive) {
+            withAnimation(Motion.resolve(Motion.snappy, reduceMotion: reduceMotion)) {
+                modelContext.delete(session)
+                game.updatedAt = .now
+                try? modelContext.save()
+            }
+            SharedModelContainer.reloadWidgets()
         }
     }
 
